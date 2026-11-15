@@ -17,6 +17,17 @@ describe("character identity and import", () => {
     expect(redHood.bursts).toEqual(["I", "II", "III"]);
   });
 
+  it.each([
+    ["I", ["I"]],
+    ["II", ["II"]],
+    ["III", ["III"]],
+    ["Burst 1", ["I"]],
+    ["バーストⅡ", ["II"]],
+    [["I", "III"], ["I", "III"]],
+  ])("APIのバースト種類 %j を重複なく判定する", (burst, expected) => {
+    expect(normalizeCharacter({ id: 1, name: "テスト", burst }).bursts).toEqual(expected);
+  });
+
   it("Base64パディング付きBlablaLink URLと保存済みopenidを解析する", () => {
     const id = "sampleOpenid123==";
     expect(extractBlablaId(`https://www.blablalink.com/user?openid=${id}`)).toBe(id);

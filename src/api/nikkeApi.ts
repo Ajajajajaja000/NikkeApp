@@ -19,11 +19,15 @@ function parseBursts(value: unknown): BurstStage[] {
   const joined = source.map(String).join(" ").toUpperCase();
   // APIの `All` はレッドフード等の段階可変バーストを表す。
   if (/\bALL\b/.test(joined)) return ["I", "II", "III"];
-  const result: BurstStage[] = [];
-  if (/(^|[^I])I([^I]|$)|BURST\s*1|Ⅰ/.test(joined)) result.push("I");
-  if (/II([^I]|$)|BURST\s*2|Ⅱ/.test(joined)) result.push("II");
-  if (/III|BURST\s*3|Ⅲ/.test(joined)) result.push("III");
-  return result;
+  const hasStage = (roman: BurstStage, number: number, fullWidth: string) => {
+    const token = `(?:BURST\\s*)?(?:${roman}|${number}|${fullWidth})`;
+    return new RegExp(`(?:^|[^A-Z0-9])${token}(?=$|[^A-Z0-9])`).test(joined);
+  };
+  return ([
+    ["I", 1, "Ⅰ"],
+    ["II", 2, "Ⅱ"],
+    ["III", 3, "Ⅲ"],
+  ] as const).filter(([roman, number, fullWidth]) => hasStage(roman, number, fullWidth)).map(([roman]) => roman);
 }
 
 export function normalizeCharacter(raw: unknown): CharacterSummary {
