@@ -22,7 +22,7 @@ export interface CommunityTeam {
 
 const checked = "2026-11-04";
 const prydwenSource = { title: "Prydwen — Story Meta Teams", url: "https://www.prydwen.gg/nikke/guides/meta-teams", updated: "2026-11-02", checked };
-const gameWithSource = { title: "GameWith — 最強パーティー編成まとめ", url: "https://gamewith.jp/nikke/article/show/376374", updated: "2026-11-03", checked };
+const gameWithSource = { title: "GameWith — 最強パーティー編成まとめ", url: "https://gamewith.jp/nikke/article/show/376374", updated: "2026-12-03", checked: "2026-12-08" };
 const tribeTowerSource = { title: "GameWith — トライブタワー企業別おすすめ編成", url: "https://gamewith.jp/nikke/article/show/370073", updated: "2026-10-27", checked };
 const anomalySource = (title: string, path: string) => ({ title: `NIKKE.GG — ${title}`, url: `https://nikke.gg/${path}/`, updated: "2026-10-12", checked });
 const gameWithBossSource = (title: string, article: string, updated: string) => ({ title: `GameWith — ${title}`, url: `https://gamewith.jp/nikke/article/show/${article}`, updated, checked });
@@ -32,26 +32,32 @@ export const communityTeams: CommunityTeam[] = [
   {
     id: "gamewith-all-round", purpose: "campaign", title: "最新オールラウンド編成",
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 330, name: "クラウン" }],
-    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "高火力と回復のバランスを取った、2026年11月3日更新の汎用完成編成です。",
-    notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。", "マリアン：クイーンまで反映された最新の掲載例です。"],
+    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "高火力と回復のバランスを取った汎用編成です。",
+    notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。"],
     substitutions: [
-      { memberIndex: 0, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 281, name: "モラン" }] },
+      { memberIndex: 0, candidates: [
+        { resourceId: 513, name: "リトルマーメイド" },
+        { resourceId: 281, name: "モラン" },
+        { resourceId: 272, name: "ルージュ" },
+        { resourceId: 43, name: "D：キラーワイフ" },
+        { resourceId: 82, name: "リター" },
+      ] },
       { memberIndex: 1, candidates: [{ name: "フローラ" }, { resourceId: 315, name: "エード：エージェントバニー" }] },
       { memberIndex: 2, candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 262, name: "リバーレリオ" }] },
       { memberIndex: 3, candidates: [{ resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 352, name: "ヘルム" }] },
-      { memberIndex: 4, candidates: [{ resourceId: 170, name: "プリバティ" }, { resourceId: 354, name: "マスト：ロマンチックメイド" }] },
+      { memberIndex: 4, candidates: [{ resourceId: 354, name: "マスト：ロマンチックメイド" }] },
     ], verification: "GameWithの完成形を採用。PrydwenとNIKKE.GGの最新評価でも主要メンバーの役割を確認。", source: gameWithSource,
   },
   {
     id: "gamewith-pilgrim-os", purpose: "campaign", title: "最新ピルグリム＆オーバースペック編成",
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 330, name: "クラウン" }],
-    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "クラウンの防御・火力支援と強力なアタッカーを組み合わせた、2026年11月3日更新の完成編成です。",
+    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "クラウンの防御・火力支援と強力なアタッカーを組み合わせた編成です。",
     notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。", "雑魚処理と最終ボスの両方を意識した掲載例です。"], substitutions: [
       { memberIndex: 0, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { name: "ドロシー" }] },
       { memberIndex: 1, candidates: [{ name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
       { memberIndex: 2, candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 470, name: "レッドフード" }] },
       { memberIndex: 3, candidates: [{ resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }] },
-      { memberIndex: 4, candidates: [{ resourceId: 162, name: "ミハラ：ボンディングチェーン" }, { resourceId: 262, name: "リバーレリオ" }] },
+      { memberIndex: 4, candidates: [{ resourceId: 473, name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
     ], verification: "GameWithの完成形を採用。PrydwenとNIKKE.GGの最新評価でも主要メンバーの役割を確認。", source: gameWithSource,
   },
   {

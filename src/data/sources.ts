@@ -20,8 +20,8 @@ export const sources = [
   {
     title: "Nikkers — キャラ別ビルド",
     url: "https://nikkers.cc/api",
-    checked: "2026-11-03",
-    note: "公開APIで数値を確認できたskill target 195体分とキャラ別notesを、スキル・オバロ・キューブ推奨の補助照合に使用。新キャラ追加・既存ビルド変更時だけ低頻度で確認し、実行時APIとしては使わない。",
+    checked: "2026-12-08",
+    note: "公開APIのキャラ別スキル目標と補足を攻略情報の照合に使用。スカイの1/1/1を単一ソース参考として追加。冬ブレッディと冬キリのスキル目標は未設定。",
   },
   {
     title: "Prydwen — Builds / Overload Gear",
@@ -86,8 +86,14 @@ export const sources = [
   {
     title: "GameWith — 最強パーティー編成まとめ",
     url: "https://gamewith.jp/nikke/article/show/376374",
-    checked: "2026-11-03",
-    note: "2026-11-03更新の完成5人編成から、マリアン：クイーンを含む最新の汎用編成2例を確認。キャンペーン専用・フルオート保証とは扱わない。",
+    checked: "2026-12-08",
+    note: "2026-12-03更新。マリアン：クイーン入りの完成編成2例と、火力型オールラウンド編成のバーストⅠ代用を確認。",
+  },
+  {
+    title: "GameWith — クリスマスイベント攻略",
+    url: "https://gamewith.jp/nikke/article/show/591930",
+    checked: "2026-12-08",
+    note: "ブレッディ：サンタシュトーレンは12月3日実装、キリ：ブラインドルドルフは12月10日実装予定。実装済みキャラの一覧順の確認に使用。",
   },
   {
     title: "ニケハブ — オーバーロードシミュレーター",

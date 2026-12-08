@@ -60,6 +60,14 @@ describe("communityTeams", () => {
     ]);
   });
 
+  it("汎用編成の掲載順を保ち、バーストⅠの代用を更新する", () => {
+    const team = communityTeams.find((item) => item.id === "gamewith-all-round");
+    expect(team?.members.map((member) => member.resourceId)).toEqual([17, 223, 19, 471, 330]);
+    expect(team?.substitutions.find((item) => item.memberIndex === 0)?.candidates.map((item) => item.resourceId))
+      .toEqual([513, 281, 272, 43, 82]);
+    expect(team?.source).toMatchObject({ updated: "2026-12-03", checked: "2026-12-08" });
+  });
+
   it("企業別トライブタワー4編成を掲載形のまま収録する", () => {
     const tribeTeams = communityTeams.filter((item) => item.purpose === "tribe");
     expect(tribeTeams.map((item) => item.id)).toEqual([

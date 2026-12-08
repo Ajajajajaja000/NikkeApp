@@ -87,4 +87,12 @@ describe("character identity and import", () => {
     expect(overloadRecommendation(undefined, "紅蓮：神殺")?.resourceId).toBe(472);
     expect(overloadRecommendation(872, "アイギス")).toMatchObject({ investmentPriority: "厳選不要", reviewStatus: "confirmed" });
   });
+
+  it.each([522, 530, 34])("新キャラ %i の未確認オバロを厳選不要と区別する", (resourceId) => {
+    expect(overloadRecommendation(resourceId, "")).toMatchObject({
+      checked: "2026-12-08",
+      reviewStatus: "unverified",
+      priorities: [],
+    });
+  });
 });

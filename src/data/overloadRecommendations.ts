@@ -141,7 +141,11 @@ const rawRows: RawRow[] = [
 
 // 実装前などで推奨を確認できないIDはrawRowsへ空欄で追加せず、こちらで明示する。
 // 「未確認」と、確認のうえで目標がない「厳選不要」を画面と不足判定で区別するための台帳。
-const unverifiedRawRows: RawRow[] = [];
+const unverifiedRawRows: RawRow[] = [
+  [34, "", "", ""], // キリ：ブラインドルドルフ
+  [522, "", "", ""], // ブレッディ：サンタシュトーレン
+  [530, "", "", ""], // スカイ
+];
 
 function toRecommendation([resourceId, ideal, filler, priority, avoid = "", treasure]: RawRow, reviewStatus: OverloadRecommendation["reviewStatus"]): OverloadRecommendation {
   const base: OverloadRecommendation = {
@@ -166,7 +170,11 @@ function toRecommendation([resourceId, ideal, filler, priority, avoid = "", trea
 
 const recommendations: OverloadRecommendation[] = [
   ...rawRows.map((row) => toRecommendation(row, "confirmed")),
-  ...unverifiedRawRows.map((row) => toRecommendation(row, "unverified")),
+  ...unverifiedRawRows.map((row) => ({
+    ...toRecommendation(row, "unverified"),
+    checked: "2026-12-08",
+    sources: sources.filter(({ label }) => label === "Prydwen Character Builds" || label === "Nikkers API"),
+  })),
 ];
 
 const fallbackNameIds: Record<string, number> = { "マリアン：クイーン": 19, "ラピ：レッドフード": 16, "レッドフード": 470, "紅蓮：神殺": 472 };
@@ -177,5 +185,5 @@ export function overloadRecommendation(resourceId: number | undefined, formalNam
     ?? recommendations.find((item) => item.resourceId === key && !item.treasure);
 }
 
-export const overloadRecommendationCount = recommendations.filter((item) => !item.treasure).length;
+export const overloadRecommendationCount = recommendations.filter((item) => !item.treasure && item.reviewStatus === "confirmed").length;
 export const overloadTreasureRecommendationCount = recommendations.filter((item) => item.treasure).length;
