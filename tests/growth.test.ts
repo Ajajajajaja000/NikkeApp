@@ -65,6 +65,12 @@ describe("growth shortages", () => {
     expect(growthRecommendation(472)).toMatchObject({ skills: [10, 10, 10], agreement: "複数ソース一致", checked: "2026-11-05" });
     expect(growthRecommendation(872)).toMatchObject({ skills: [1, 1, 1], agreement: "単一ソース参考" });
   });
+
+  it("スカイは単一ソース参考とし、値が未設定の冬ニケには目標を出さない", () => {
+    expect(growthRecommendation(530)).toMatchObject({ skills: [1, 1, 1], agreement: "単一ソース参考", checked: "2026-12-08" });
+    expect(growthRecommendation(522)).toBeUndefined();
+    expect(growthRecommendation(34)).toBeUndefined();
+  });
 });
 
 describe("growth priority", () => {

@@ -172,6 +172,7 @@ const skillTargets: Record<number, [number, number, number]> = {
   515: [10,10,10],
   520: [7,7,7],
   521: [1,1,1],
+  530: [1,1,1],
   532: [1,1,1],
   550: [1,1,1],
   551: [1,1,1],
@@ -236,7 +237,7 @@ export function growthRecommendation(resourceId: number | undefined): GrowthReco
   const skills = skillTargets[resourceId];
   return skills ? {
     skills,
-    checked,
+    checked: resourceId === 530 ? "2026-12-08" : checked,
     sources: [nikkersSource],
     agreement: "単一ソース参考",
     note: "複数攻略で同じ目標値を確認できていないため、参考値として表示しています。",
