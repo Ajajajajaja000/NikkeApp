@@ -7,32 +7,21 @@ const payload = await response.json();
 if (!payload.success || !Array.isArray(payload.data)) throw new Error("Nikkers APIの形式が変わりました。");
 
 const targets = Object.fromEntries(payload.data
-  .filter((item) => Number.isFinite(item.resource_id) && [item.skill1_target, item.skill2_target, item.burst_target].every(Number.isFinite))
+  .filter((item) => Number.isInteger(item?.resource_id) && item.resource_id > 0
+    && [item.skill1_target, item.skill2_target, item.burst_target].every((level) => Number.isInteger(level) && level > 0))
   .map((item) => [item.resource_id, [item.skill1_target, item.skill2_target, item.burst_target]]));
+const count = Object.keys(targets).length;
+if (count === 0) throw new Error("Nikkers APIから有効な推奨スキル値を取得できなかったため、更新しませんでした。");
+
 const checked = new Date().toISOString().slice(0, 10);
 const entries = Object.entries(targets).map(([id, skills]) => `  ${id}: ${JSON.stringify(skills)},`).join("\n");
-const output = `export interface GrowthRecommendation {
-  skills: [number, number, number];
-  checked: string;
-  sourceUrl: string;
-}
+const output = `// pnpm run data:update-growth で更新するNikkers単一ソースのスナップショット。
+export const nikkersChecked = "${checked}";
+export const nikkersCheckedOverrides: Partial<Record<number, string>> = {};
 
-const checked = "${checked}";
-const sourceUrl = "https://nikkers.cc/api";
-
-// Nikkers公開APIの推奨値を、開発時の手動コマンド1回で更新した静的データ。
-// アプリ利用中はNikkersへ通信せず、resourceIdで別衣装も厳密に区別する。
-const skillTargets: Record<number, [number, number, number]> = {
+export const nikkersSkillTargets: Record<number, [number, number, number]> = {
 ${entries}
 };
-
-export function growthRecommendation(resourceId: number | undefined): GrowthRecommendation | undefined {
-  if (resourceId === undefined) return undefined;
-  const skills = skillTargets[resourceId];
-  return skills ? { skills, checked, sourceUrl } : undefined;
-}
-
-export const growthRecommendationCount = Object.keys(skillTargets).length;
 `;
-await writeFile(new URL("../src/data/growthRecommendations.ts", import.meta.url), output, "utf8");
-console.log(`${Object.keys(targets).length}体の推奨スキル値を1リクエストで更新しました。`);
+await writeFile(new URL("../src/data/nikkersSkillTargets.ts", import.meta.url), output, "utf8");
+console.log(`${count}体の推奨スキル値を1リクエストで更新しました。`);

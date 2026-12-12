@@ -67,7 +67,9 @@ describe("growth shortages", () => {
   });
 
   it("スカイは単一ソース参考とし、値が未設定の冬ニケには目標を出さない", () => {
-    expect(growthRecommendation(530)).toMatchObject({ skills: [1, 1, 1], agreement: "単一ソース参考", checked: "2026-12-08" });
+    const sky = growthRecommendation(530);
+    expect(sky).toMatchObject({ skills: [1, 1, 1], agreement: "単一ソース参考" });
+    expect((sky?.checked ?? "") >= "2026-12-08").toBe(true);
     expect(growthRecommendation(522)).toBeUndefined();
     expect(growthRecommendation(34)).toBeUndefined();
   });

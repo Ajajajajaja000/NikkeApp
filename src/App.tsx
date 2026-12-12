@@ -9,11 +9,12 @@ import { fallbackCharacters } from "./data/fallback";
 import { blablaErrorMessage, extractBlablaId, fetchCatalog, importBlablaRoster, mergeImportedRecord } from "./api/nikkeApi";
 import { useAppData } from "./hooks/useAppData";
 import { clearConnection, createConnection, loadConnection, saveConnection, shouldAutoSync } from "./blablaConnection";
+import { createDefaultData } from "./storage";
 
 export default function App() {
   const initialDetailId = location.hash.startsWith("#nikke/") ? decodeURIComponent(location.hash.slice(7)) : "";
   const [page, setPage] = useState<PageId>(initialDetailId ? "nikkes" : "home");
-  const { data, setData, saveError } = useAppData();
+  const { data, setData, replaceData, saveError } = useAppData();
   const [remoteCatalog, setRemoteCatalog] = useState<CharacterSummary[]>([]);
   const [catalogStatus, setCatalogStatus] = useState("APIへ接続しています…");
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -22,15 +23,26 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [detailNikkeId, setDetailNikkeId] = useState(initialDetailId);
   const [nikkeFilters, setNikkeFilters] = useState<NikkeFilters>({ query: "", owned: "all", element: "all", corporation: "all", weapon: "all", burst: "all", sort: "release" });
-  const syncing = useRef(false);
+  const connectionRef = useRef(connection);
+  const syncRequest = useRef<AbortController | null>(null);
   const catalogRequest = useRef<Promise<CharacterSummary[]> | null>(null);
   const detailOrigin = useRef<PageId>("nikkes");
   const nikkeScrollY = useRef(0);
 
   const setConnection = useCallback((next: BlablaConnection | null) => {
-    setConnectionState(next);
     if (next) saveConnection(next); else clearConnection();
+    connectionRef.current = next;
+    setConnectionState(next);
   }, []);
+
+  const deleteData = () => {
+    syncRequest.current?.abort();
+    syncRequest.current = null;
+    setIsSyncing(false);
+    setSyncState("");
+    replaceData(createDefaultData());
+    setConnection(null);
+  };
 
   const loadCatalog = useCallback((): Promise<CharacterSummary[]> => {
     if (catalogRequest.current) return catalogRequest.current;
@@ -60,21 +72,23 @@ export default function App() {
     return [...base, ...orphans];
   }, [remoteCatalog, data.profile.records]);
 
-  const syncBlabla = useCallback(async (openid = connection?.openid, baseConnection = connection) => {
-    if (!openid || syncing.current) return false;
-    syncing.current = true;
+  const syncBlabla = useCallback(async (active = connectionRef.current) => {
+    if (!active || syncRequest.current) return;
+    const request = new AbortController();
+    syncRequest.current = request;
     setIsSyncing(true);
     const attemptedAt = new Date().toISOString();
-    const active = baseConnection ?? createConnection(openid);
-    setConnection({ ...active, openid, lastAttemptAt: attemptedAt });
     try {
+      setConnection({ ...active, lastAttemptAt: attemptedAt });
       let importCatalog = remoteCatalog;
       if (importCatalog.length === 0) {
         setSyncState("先にキャラのマスターデータを取得しています…");
         importCatalog = await loadCatalog();
       }
+      if (request.signal.aborted) return;
       setSyncState("BlablaLinkから詳細データを取得中…");
-      const imported = await importBlablaRoster(openid, active.area);
+      const imported = await importBlablaRoster(active.openid, active.area, request.signal);
+      if (request.signal.aborted) return;
       if (active.lastCount && imported.rows.length < active.lastCount * 0.6) throw new Error("前回より取得件数が大幅に少ないため、データを更新しませんでした。");
       const matches = imported.rows.map((row) => ({ row, character: importCatalog.find((item) => item.resourceId === row.resourceId) })).filter((item) => item.character);
       if (matches.length < imported.rows.length * 0.8) throw new Error(`キャラ情報との照合が不足しています（${matches.length}/${imported.rows.length}体）。保存済みデータは変更していません。`);
@@ -83,30 +97,32 @@ export default function App() {
         for (const { row, character } of matches) if (character) records[character.id] = { ...mergeImportedRecord(records[character.id], row.snapshot), displayName: character.name };
         return { ...current, blablaMeta: { fetchedAt: imported.fetchedAt, source: "BlablaLink公開プロフィール / 非公式NIKKE API", count: matches.length }, profile: { ...current.profile, records } };
       });
-      const next = { ...active, openid, area: imported.area, lastAttemptAt: attemptedAt, lastSuccessAt: imported.fetchedAt, lastCount: matches.length, lastError: undefined };
+      const next = { ...active, autoSync: connectionRef.current?.autoSync ?? active.autoSync, area: imported.area, lastAttemptAt: attemptedAt, lastSuccessAt: imported.fetchedAt, lastCount: matches.length, lastError: undefined };
       setConnection(next);
-      setSyncState(`${matches.length}体を取り込みました。取込値を最新状態へ更新しました。`);
-      return true;
+      const skipped = imported.rows.length + imported.skippedDetails - matches.length;
+      setSyncState(`${matches.length}体を取り込みました。${skipped ? `詳細を確認できなかった${skipped}体は更新していません。` : "取込値を最新状態へ更新しました。"}`);
     } catch (error) {
+      if (request.signal.aborted) return;
       const message = blablaErrorMessage(error);
-      setConnection({ ...active, openid, lastAttemptAt: attemptedAt, lastError: message });
       setSyncState(message);
-      return false;
-    } finally { syncing.current = false; setIsSyncing(false); }
-  }, [connection, loadCatalog, remoteCatalog, setConnection, setData]);
+      // 初回失敗後は共有URLの入力画面へ戻す。
+      setConnection(active.lastSuccessAt
+        ? { ...active, autoSync: connectionRef.current?.autoSync ?? active.autoSync, lastAttemptAt: attemptedAt, lastError: message }
+        : null);
+    } finally {
+      if (syncRequest.current === request) {
+        syncRequest.current = null;
+        setIsSyncing(false);
+      }
+    }
+  }, [loadCatalog, remoteCatalog, setConnection, setData]);
 
   const connectBlabla = useCallback(async (link: string) => {
-    if (syncing.current) return;
-    const openid = extractBlablaId(link);
-    const next = createConnection(openid);
-    setConnection(next);
-    const succeeded = await syncBlabla(openid, next);
-    // 初回に失敗した接続を「接続済み」と見せず、URL入力からやり直せる状態へ戻す。
-    if (!succeeded) setConnection(null);
-  }, [setConnection, syncBlabla]);
+    await syncBlabla(createConnection(extractBlablaId(link)));
+  }, [syncBlabla]);
 
   useEffect(() => {
-    const check = () => { if (document.visibilityState === "visible" && shouldAutoSync(connection)) void syncBlabla(); };
+    const check = () => { if (document.visibilityState === "visible" && shouldAutoSync(connectionRef.current)) void syncBlabla(); };
     check();
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
@@ -167,7 +183,7 @@ export default function App() {
   const content = page === "home" ? <HomePage catalog={catalog} records={data.profile.records} goNikkes={openNikkes} onRecordChange={updateRecord} />
     : page === "nikkes" ? <NikkePage catalog={catalog} records={data.profile.records} filters={nikkeFilters} selectedId={detailNikkeId || undefined} onFiltersChange={setNikkeFilters} onOpenDetail={openNikkeDetail} onCloseDetail={closeNikkeDetail} onRecordChange={updateRecord} />
     : page === "teams" ? <TeamsPage catalog={catalog} records={data.profile.records} />
-    : <SettingsPage data={data} catalog={catalog} catalogStatus={catalogStatus} catalogLoading={catalogLoading} connection={connection} syncState={syncState} isSyncing={isSyncing} onConnect={connectBlabla} onSync={() => syncBlabla()} onConnectionChange={setConnection} onDataChange={setData} onRefresh={refresh} />;
+    : <SettingsPage data={data} catalog={catalog} catalogStatus={catalogStatus} catalogLoading={catalogLoading} connection={connection} syncState={syncState} isSyncing={isSyncing} onConnect={connectBlabla} onSync={() => syncBlabla()} onConnectionChange={setConnection} onDataChange={replaceData} onDeleteData={deleteData} onRefresh={refresh} />;
 
   return <div className="app-shell">
     <div className="top-accent" />

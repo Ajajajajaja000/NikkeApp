@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createConnection, loadConnection, saveConnection, shouldAutoSync } from "../src/blablaConnection";
-import { parseRosterPayload } from "../src/api/nikkeApi";
+import { mergeImportedRecord, parseRosterPayload } from "../src/api/nikkeApi";
+import type { NikkeRecord } from "../src/types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,5 +50,45 @@ describe("BlablaLink詳細同期", () => {
 
   it("詳細が欠けた応答を適用しない", () => {
     expect(() => parseRosterPayload({ areas: [{ characters: [{ name_code: 1 }], details: [], stateEffects: [] }] }, {}, {}, {}, {}, [])).toThrow(/詳細データが不足/);
+  });
+
+  it("5体中4体に詳細がある場合は詳細のないキャラを更新対象から外す", () => {
+    const characters = [1, 2, 3, 4, 5].map((name_code) => ({ name_code }));
+    const details = [1, 2, 3, 4].map((name_code) => ({ name_code, skill1_lv: 10, skill2_lv: 9, ulti_skill_lv: 8 }));
+    const roster = parseRosterPayload({ areas: [{ characters, details }] }, {}, {}, {}, {}, []);
+
+    expect(roster.skippedDetails).toBe(1);
+    expect(roster.rows.map((row) => row.nameCode)).toEqual([1, 2, 3, 4]);
+    expect(roster.rows[0].snapshot.skills).toEqual([10, 9, 8]);
+  });
+
+  it("重複・別キャラ・スキル欠落の詳細行で取得率を水増ししない", () => {
+    const characters = [1, 2, 3, 4, 5].map((name_code) => ({ name_code }));
+    const details = [1, 2, 2, 3, 99].map((name_code) => ({
+      name_code, skill1_lv: name_code === 3 ? null : 10, skill2_lv: 9, ulti_skill_lv: 8,
+    }));
+
+    expect(() => parseRosterPayload({ areas: [{ characters, details }] }, {}, {}, {}, {}, [])).toThrow(/詳細データが不足/);
+  });
+
+  it("応答にない項目は保持し、明示された未装備で保存済み装備を更新する", () => {
+    const gear = { tier: "OL", level: 5, overload: true };
+    const current: NikkeRecord = { owned: true, favorite: true, imported: {
+      fetchedAt: "2026-11-03T00:00:00Z", source: "fixture", combatPower: 123456,
+      gear: { head: gear, chest: gear }, cube: { name: "キューブ", level: 7 },
+      collection: { rarity: "SSR", level: 15, treasure: true },
+    } };
+    const roster = parseRosterPayload({ areas: [{
+      characters: [{ name_code: 1, lv: 100 }],
+      details: [{ name_code: 1, skill1_lv: 10, skill2_lv: 9, ulti_skill_lv: 8, head_equip_tid: 0, cube_tid: null, favorite_item_tid: 0 }],
+    }] }, {}, {}, {}, {}, []);
+
+    expect(mergeImportedRecord(current, roster.rows[0].snapshot)).toMatchObject({
+      favorite: true, imported: {
+        level: 100, combatPower: 123456, skills: [10, 9, 8],
+        gear: { head: { tier: "未設定", level: 0, overload: false }, chest: gear },
+        cube: current.imported?.cube, collection: { rarity: "なし", level: 0, treasure: false },
+      },
+    });
   });
 });
