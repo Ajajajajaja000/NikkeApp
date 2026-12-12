@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
-import type { CharacterSummary, NikkeRecord } from "../types";
-import { emptyRecord, mergeRecord } from "../storage";
+import { useMemo } from "react";
+import type { CharacterSummary, NikkeRecord, UpdateNikkeRecord } from "../types";
+import { emptyRecord } from "../storage";
 import { filterCharacters } from "../rules/filterCharacters";
-import { effectiveCombatPower } from "../rules/growth";
+import { effectiveCombatPower, effectiveOwned } from "../rules/growth";
 import { burstLabel, classLabel, corporationLabel, elementLabel, weaponLabel } from "../presentation/labels";
 import { NikkeDetailPage } from "./NikkeDetailPage";
+
+export const ROSTER_PAGE_SIZE = 40;
 
 export interface NikkeFilters {
   query: string;
@@ -20,16 +22,16 @@ interface Props {
   catalog: CharacterSummary[];
   records: Record<string, NikkeRecord>;
   filters: NikkeFilters;
+  limit: number;
   selectedId?: string;
   onFiltersChange: (filters: NikkeFilters) => void;
+  onLoadMore: () => void;
   onOpenDetail: (id: string) => void;
   onCloseDetail: () => void;
-  onRecordChange: (id: string, record: NikkeRecord) => void;
+  onRecordChange: UpdateNikkeRecord;
 }
 
-export function NikkePage({ catalog, records, filters, selectedId, onFiltersChange, onOpenDetail, onCloseDetail, onRecordChange }: Props) {
-  const [limit, setLimit] = useState(40);
-
+export function NikkePage({ catalog, records, filters, limit, selectedId, onFiltersChange, onLoadMore, onOpenDetail, onCloseDetail, onRecordChange }: Props) {
   const options = (key: "element" | "corporation" | "weapon") => [...new Set(catalog.map((item) => item[key]).filter(Boolean))].sort();
   const filtered = useMemo(() => filterCharacters(catalog, records, {
     ...filters,
@@ -38,14 +40,13 @@ export function NikkePage({ catalog, records, filters, selectedId, onFiltersChan
   const setFilter = (patch: Partial<NikkeFilters>) => {
     onFiltersChange({ ...filters, ...patch });
   };
-  const update = (character: CharacterSummary, patch: Partial<NikkeRecord>) => onRecordChange(character.id, mergeRecord(records[character.id], { ...patch, displayName: character.name }));
 
   if (selectedCharacter) return <NikkeDetailPage character={selectedCharacter} record={records[selectedCharacter.id]} onBack={onCloseDetail} onRecordChange={onRecordChange} />;
 
   return <section className="page">
     <div className="page-title"><p className="eyebrow">ROSTER</p><h1>ニケ一覧</h1><p>{filtered.length} / {catalog.length}体を{filters.sort === "combat" ? "戦闘力が高い順" : "実装が新しい順"}で表示</p></div>
     <div className="filter-panel">
-      <label className="search"><span aria-hidden="true">⌕</span><input type="search" placeholder="日本語名で検索" value={filters.query} onChange={(e) => { setFilter({ query: e.target.value }); setLimit(40); }} /></label>
+      <label className="search"><span aria-hidden="true">⌕</span><input type="search" placeholder="日本語名で検索" value={filters.query} onChange={(e) => setFilter({ query: e.target.value })} /></label>
       <div className="filters">
         <select aria-label="所持状態" value={filters.owned} onChange={(e) => setFilter({ owned: e.target.value as NikkeFilters["owned"] })}><option value="all">所持：すべて</option><option value="owned">所持のみ</option><option value="unowned">未所持のみ</option></select>
         <select aria-label="属性" value={filters.element} onChange={(e) => setFilter({ element: e.target.value })}><option value="all">属性：すべて</option>{options("element").map((item) => <option key={item} value={item}>{elementLabel(item)}</option>)}</select>
@@ -57,24 +58,25 @@ export function NikkePage({ catalog, records, filters, selectedId, onFiltersChan
     </div>
     <div className="roster-list">{filtered.slice(0, limit).map((character) => {
       const record = records[character.id] ?? emptyRecord();
+      const owned = effectiveOwned(record);
       const combatPower = effectiveCombatPower(record);
       const skills = record.imported?.skills;
       const overloadCount = Object.values(record.imported?.gear ?? {}).filter((gear) => gear?.overload).length;
-      return <article id={`nikke-${character.id}`} className={`nikke-card ${record.owned ? "owned" : ""}`} key={character.id}>
+      return <article id={`nikke-${character.id}`} className={`nikke-card ${owned ? "owned" : ""}`} key={character.id}>
         <div className="nikke-summary">
           <button className="nikke-open" type="button" aria-label={`${character.name}の詳細を見る`} onClick={() => onOpenDetail(character.id)}>
             <div className="avatar">{character.icon ? <img src={character.icon} alt="" loading="lazy" /> : <span>{character.name.slice(0, 1)}</span>}</div>
-            <div className="nikke-main"><h3>{character.name}</h3><p>{elementLabel(character.element)} · {corporationLabel(character.corporation)} · {weaponLabel(character.weapon)}</p><div className="chips"><span>{burstLabel(character.bursts)}</span><span>{classLabel(character.class)}</span>{record.owned && <span className="combat-power">戦闘力 {combatPower?.toLocaleString("ja-JP") ?? "未取得"}</span>}</div>{record.imported && <div className="roster-progress"><span>スキル {skills?.join("/") ?? "未取得"}</span><span>OL {overloadCount}/4</span></div>}</div>
+            <div className="nikke-main"><h3>{character.name}</h3><p>{elementLabel(character.element)} · {corporationLabel(character.corporation)} · {weaponLabel(character.weapon)}</p><div className="chips"><span>{burstLabel(character.bursts)}</span><span>{classLabel(character.class)}</span>{owned && <span className="combat-power">戦闘力 {combatPower?.toLocaleString("ja-JP") ?? "未取得"}</span>}</div>{record.imported && <div className="roster-progress"><span>スキル {skills?.join("/") ?? "未取得"}</span><span>OL {overloadCount}/4</span></div>}</div>
             <span className="nikke-open-arrow" aria-hidden="true">›</span>
           </button>
           <div className="card-actions">
-            <button className={`growth-toggle ${record.favorite ? "selected" : ""}`} aria-label={`${character.name}をホームの育成対象に${record.favorite ? "表示中" : "追加"}`} title="ホームの育成対象に表示" onClick={(e) => { e.stopPropagation(); update(character, { favorite: !record.favorite }); }}>{record.favorite ? "育成対象中" : "育成対象にする"}</button>
-            <button className={`owned-button ${record.owned ? "selected" : ""}`} onClick={(e) => { e.stopPropagation(); update(character, { owned: !record.owned }); }}>{record.owned ? "所持" : "未所持"}</button>
+            <button className={`growth-toggle ${record.favorite ? "selected" : ""}`} aria-label={`${character.name}をホームの育成対象に${record.favorite ? "表示中" : "追加"}`} title="ホームの育成対象に表示" onClick={() => onRecordChange(character.id, (current) => ({ displayName: character.name, favorite: !current.favorite }))}>{record.favorite ? "育成対象中" : "育成対象にする"}</button>
+            <button className={`owned-button ${owned ? "selected" : ""}`} onClick={() => onRecordChange(character.id, (current) => ({ displayName: character.name, ownedOverride: !effectiveOwned(current) }))}>{owned ? "所持" : "未所持"}{record.ownedOverride !== undefined && "（手動）"}</button>
           </div>
         </div>
       </article>;
     })}</div>
-    {filtered.length > limit && <button className="load-more" onClick={() => setLimit((value) => value + 40)}>さらに40体表示</button>}
+    {filtered.length > limit && <button className="load-more" onClick={onLoadMore}>さらに{ROSTER_PAGE_SIZE}体表示</button>}
     {filtered.length === 0 && <div className="empty-state"><span>⌕</span><h3>該当するニケがいません</h3><p>検索語か絞り込みを変更してください。</p></div>}
   </section>;
 }

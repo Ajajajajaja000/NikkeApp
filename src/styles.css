@@ -153,6 +153,7 @@ main { width: min(100%, 1120px); margin: 0 auto; padding: max(26px, env(safe-are
 .detail-current strong { margin-top: 3px; font: 800 .82rem ui-monospace, monospace; }
 .detail-actions { grid-column: 2 / 4; display: flex; justify-content: flex-end; gap: 7px; }
 .detail-actions button { min-width: 112px; }
+.owned-reset { padding-inline: 8px; font-size: .75rem; }
 .detail-editor { border: 0; padding: 0; background: transparent; }
 .detail-tabs { position: sticky; top: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0; border: 1px solid rgba(45,56,75,.92); border-radius: 14px; padding: 6px; background: rgba(8,11,17,.92); backdrop-filter: blur(16px); }
 .detail-tabs button { min-height: 44px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; cursor: pointer; font-size: .78rem; font-weight: 700; }
@@ -339,7 +340,7 @@ main { width: min(100%, 1120px); margin: 0 auto; padding: max(26px, env(safe-are
 .substitution-row > p { grid-column: 3; margin: 0; color: var(--muted); font-size: .68rem; }
 .community-source { display: flex; justify-content: space-between; gap: 9px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 13px; }
 .community-source span { color: var(--muted); font-size: .7rem; }
-.community-source a { font-size: .78rem; font-weight: 700; }
+.community-source a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; font-size: .78rem; font-weight: 700; }
 .verification-note { margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(106, 208, 255, .22); border-radius: 10px; background: rgba(106, 208, 255, .06); color: #b8c4d4; font-size: .76rem !important; line-height: 1.55; }
 .verification-note strong { color: #d9f3ff; }
 
@@ -423,6 +424,7 @@ main { width: min(100%, 1120px); margin: 0 auto; padding: max(26px, env(safe-are
   .detail-current { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-actions { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(88px, .65fr); }
   .detail-actions button { min-width: 0; }
+  .detail-actions .owned-reset { grid-column: 1 / -1; justify-self: end; }
   .detail-section { padding: 12px; }
 }
 

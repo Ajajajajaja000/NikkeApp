@@ -81,6 +81,7 @@ export interface OverloadTarget {
 export interface NikkeRecord {
   displayName?: string;
   owned: boolean;
+  ownedOverride?: boolean;
   favorite: boolean;
   growthPriority?: GrowthPriority;
   level?: number;
@@ -104,6 +105,9 @@ export interface NikkeRecord {
   imported?: ImportedSnapshot;
 }
 
+export type NikkeRecordUpdate = (current: NikkeRecord) => Partial<NikkeRecord>;
+export type UpdateNikkeRecord = (id: string, update: NikkeRecordUpdate) => Promise<boolean>;
+
 export interface CoreDustState {
   currentLevel: number;
   targetLevel: number;
@@ -120,7 +124,7 @@ export interface LocalProfile {
 }
 
 export interface AppData {
-  version: 5;
+  version: 6;
   profile: LocalProfile;
   catalogMeta?: { fetchedAt: string; source: string; count: number };
   blablaMeta?: { fetchedAt: string; source: string; count: number };

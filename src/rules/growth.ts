@@ -4,6 +4,10 @@ import { assessOverload, effectiveOverloadTargets } from "./overload";
 
 const growthPriorityOrder: Record<GrowthPriority, number> = { high: 2, medium: 1, low: 0 };
 
+export function effectiveOwned(record: NikkeRecord | undefined): boolean {
+  return record?.ownedOverride ?? record?.owned ?? false;
+}
+
 export function effectiveGrowthPriority(record: NikkeRecord | undefined): GrowthPriority {
   return record?.growthPriority === "high" || record?.growthPriority === "low" ? record.growthPriority : "medium";
 }

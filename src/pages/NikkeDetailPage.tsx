@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import type { CharacterDetail, CharacterSummary, NikkeRecord } from "../types";
+import type { CharacterDetail, CharacterSummary, NikkeRecord, NikkeRecordUpdate, UpdateNikkeRecord } from "../types";
 import { fetchCharacterDetail } from "../api/nikkeApi";
 import { NikkeEditor } from "../components/NikkeEditor";
 import { emptyRecord, mergeRecord } from "../storage";
-import { effectiveCombatPower, effectiveLevel } from "../rules/growth";
+import { effectiveCombatPower, effectiveLevel, effectiveOwned } from "../rules/growth";
 import { burstLabel, classLabel, corporationLabel, elementLabel, weaponLabel } from "../presentation/labels";
 
 interface Props {
   character: CharacterSummary;
   record?: NikkeRecord;
   onBack: () => void;
-  onRecordChange: (id: string, record: NikkeRecord) => void;
+  onRecordChange: UpdateNikkeRecord;
 }
 
 export function NikkeDetailPage({ character, record, onBack, onRecordChange }: Props) {
@@ -19,6 +19,7 @@ export function NikkeDetailPage({ character, record, onBack, onRecordChange }: P
   const [detailLoading, setDetailLoading] = useState(character.source !== "fallback");
   const [detailError, setDetailError] = useState<string>();
   const combatPower = effectiveCombatPower(value);
+  const owned = effectiveOwned(value);
 
   useEffect(() => {
     setDetail(undefined);
@@ -32,7 +33,7 @@ export function NikkeDetailPage({ character, record, onBack, onRecordChange }: P
     return () => controller.abort();
   }, [character.id, character.source]);
 
-  const update = (patch: Partial<NikkeRecord>) => onRecordChange(character.id, mergeRecord(value, { ...patch, displayName: character.name }));
+  const update = (change: NikkeRecordUpdate) => onRecordChange(character.id, (current) => ({ ...change(current), displayName: character.name }));
 
   return <section className="page nikke-detail-page">
     <button className="detail-back" type="button" onClick={onBack}><span aria-hidden="true">‹</span>一覧へ戻る</button>
@@ -49,10 +50,11 @@ export function NikkeDetailPage({ character, record, onBack, onRecordChange }: P
         <span><small>戦闘力</small><strong>{combatPower?.toLocaleString("ja-JP") ?? "未取得"}</strong></span>
       </div>
       <div className="detail-actions">
-        <button className={`growth-toggle ${value.favorite ? "selected" : ""}`} type="button" onClick={() => update({ favorite: !value.favorite })}>{value.favorite ? "育成対象中" : "育成対象にする"}</button>
-        <button className={`owned-button ${value.owned ? "selected" : ""}`} type="button" onClick={() => update({ owned: !value.owned })}>{value.owned ? "所持" : "未所持"}</button>
+        <button className={`growth-toggle ${value.favorite ? "selected" : ""}`} type="button" onClick={() => update((current) => ({ favorite: !current.favorite }))}>{value.favorite ? "育成対象中" : "育成対象にする"}</button>
+        <button className={`owned-button ${owned ? "selected" : ""}`} type="button" onClick={() => update((current) => ({ ownedOverride: !effectiveOwned(current) }))}>{owned ? "所持" : "未所持"}{value.ownedOverride !== undefined && "（手動）"}</button>
+        {value.ownedOverride !== undefined && <button className="text-button owned-reset" type="button" onClick={() => update(() => ({ ownedOverride: undefined }))}>手動指定を解除</button>}
       </div>
     </header>
-    <NikkeEditor character={character} record={value} detail={detail} detailLoading={detailLoading} detailError={detailError} onChange={(next) => onRecordChange(character.id, next)} />
+    <NikkeEditor character={character} record={value} detail={detail} detailLoading={detailLoading} detailError={detailError} onChange={update} />
   </section>;
 }

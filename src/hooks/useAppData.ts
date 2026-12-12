@@ -1,45 +1,47 @@
-import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { AppData } from "../types";
-import { createDefaultData, loadAppData, saveAppData } from "../storage";
+import { createDefaultData, loadAppData, saveAppData, STORAGE_KEY, updateStoredAppData, withAppDataLock } from "../storage";
+
+function readDataState() {
+  try {
+    return { data: loadAppData(), loadError: "" };
+  } catch {
+    return { data: createDefaultData(), loadError: "保存済みデータを読み込めませんでした。JSONから復元するか、全データを削除するまで保存を停止しています。" };
+  }
+}
 
 export function useAppData() {
-  const [{ data, loadError }, setState] = useState(() => {
-    try {
-      return { data: loadAppData(), loadError: "" };
-    } catch {
-      return { data: createDefaultData(), loadError: "保存済みデータを読み込めませんでした。JSONから復元するか、全データを削除するまで保存を停止しています。" };
-    }
-  });
+  const [{ data, loadError }, setState] = useState(readDataState);
   const [saveError, setSaveError] = useState("");
-  const savedData = useRef(data);
-  const pendingSave = useRef<number | undefined>(undefined);
 
-  const setData = useCallback((update: SetStateAction<AppData>) => {
-    setState((current) => ({ ...current, data: typeof update === "function" ? update(current.data) : update }));
+  const refreshData = useCallback(() => {
+    setState(readDataState());
+    setSaveError("");
   }, []);
 
-  const replaceData = (next: AppData) => {
-    saveAppData(next);
-    window.clearTimeout(pendingSave.current);
-    savedData.current = next;
-    setState({ data: next, loadError: "" });
-    setSaveError("");
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null)) refreshData();
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [refreshData]);
+
+  const updateData = useCallback(async (update: (current: AppData) => AppData) => {
+    try {
+      await updateStoredAppData(update);
+      refreshData();
+      return true;
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "保存できませんでした。");
+      return false;
+    }
+  }, [refreshData]);
+
+  const replaceData = async (next: AppData) => {
+    await withAppDataLock(() => saveAppData(next));
+    refreshData();
   };
 
-  useEffect(() => {
-    if (loadError || data === savedData.current) return;
-    const timer = window.setTimeout(() => {
-      try {
-        saveAppData(data);
-        savedData.current = data;
-        setSaveError("");
-      } catch (error) {
-        setSaveError(error instanceof Error ? error.message : "保存できませんでした。");
-      }
-    }, 350);
-    pendingSave.current = timer;
-    return () => window.clearTimeout(timer);
-  }, [data, loadError]);
-
-  return { data, setData, replaceData, saveError: loadError || saveError };
+  return { data, updateData, replaceData, saveError: loadError || saveError };
 }
