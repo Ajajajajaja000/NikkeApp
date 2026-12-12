@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { AppData, BlablaConnection, CharacterSummary } from "../types";
-import { createDefaultData, validateImport } from "../storage";
+import { validateImport } from "../storage";
 import { sources } from "../data/sources";
 import { blablaErrorMessage } from "../api/nikkeApi";
 
@@ -16,12 +16,15 @@ interface Props {
   onSync: () => void;
   onConnectionChange: (value: BlablaConnection | null) => void;
   onDataChange: (data: AppData) => void;
+  onDeleteData: () => void;
   onRefresh: () => void;
 }
 
-export function SettingsPage({ data, catalog, catalogStatus, catalogLoading, connection, syncState, isSyncing, onConnect, onSync, onConnectionChange, onDataChange, onRefresh }: Props) {
+export function SettingsPage({ data, catalog, catalogStatus, catalogLoading, connection, syncState, isSyncing, onConnect, onSync, onConnectionChange, onDataChange, onDeleteData, onRefresh }: Props) {
   const [link, setLink] = useState("");
   const [importState, setImportState] = useState("");
+  const [connectionError, setConnectionError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const exportData = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -34,24 +37,34 @@ export function SettingsPage({ data, catalog, catalogStatus, catalogLoading, con
   };
   const importFile = async (file?: File) => {
     if (!file) return;
+    setImportState("");
     try {
       const parsed = validateImport(JSON.parse(await file.text()));
       if (!window.confirm(`バックアップでこの端末のデータを上書きします。所持記録 ${Object.keys(parsed.profile.records).length}件。続けますか？`)) return;
       onDataChange(parsed);
       setImportState("バックアップを復元しました。");
-    } catch (error) { setImportState(error instanceof Error ? error.message : "読み込めませんでした。"); }
-    if (fileRef.current) fileRef.current.value = "";
+    } catch (error) {
+      setImportState(error instanceof Error ? error.message : "読み込めませんでした。");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
   const connect = async () => {
-    setImportState("");
+    setConnectionError("");
     try { await onConnect(link); setLink(""); }
-    catch (error) { setImportState(blablaErrorMessage(error)); }
+    catch (error) { setConnectionError(blablaErrorMessage(error)); }
   };
   const clear = () => {
     if (!window.confirm("この端末の所持・育成・保存編成をすべて削除します。JSONバックアップは作成しましたか？")) return;
     if (!window.confirm("元に戻せません。本当に全データを削除しますか？")) return;
-    onDataChange(createDefaultData());
-    onConnectionChange(null);
+    setDeleteError("");
+    try {
+      onDeleteData();
+      setImportState("");
+      setConnectionError("");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "データを削除できませんでした。");
+    }
   };
 
   return <section className="page">
@@ -66,14 +79,14 @@ export function SettingsPage({ data, catalog, catalogStatus, catalogLoading, con
         {connection.lastError && <p className="error-text">前回エラー: {connection.lastError}</p>}
       </> : <div className="action-row"><input type="url" aria-label="BlablaLink共有URL" placeholder="BlablaLinkの共有URLを貼り付け" value={link} disabled={isSyncing} onChange={(e) => setLink(e.target.value)} /><button className="primary" onClick={connect} disabled={!link.trim() || isSyncing}>{isSyncing && <span className="spinner dark" aria-hidden="true" />}{isSyncing ? "取り込み中…" : "接続して取り込む"}</button></div>}
       <details className="share-guide"><summary>公開BlablaLink共有URLの取得方法</summary><ol><li>NIKKE公式BlablaLinkへログインし、自分のプロフィールを開きます。</li><li>プロフィールの共有設定を公開にして「共有」からURLをコピーします。</li><li>コピーした共有URLをそのまま上へ貼り付けます。</li></ol><p>ゲームのパスワード、Cookie、認証トークンは入力しないでください。</p></details>
-      <p className="muted">接続中は共有URLから読み取った接続情報と選択サーバーだけをこの端末へ別保存します。JSONバックアップには含めません。バックグラウンド常駐や定期ポーリングは行いません。</p>{(syncState || importState) && <p className="notice" role="status">{importState || syncState}</p>}
+      <p className="muted">接続中は共有URLから読み取った接続情報と選択サーバーだけをこの端末へ別保存します。JSONバックアップには含めません。バックグラウンド常駐や定期ポーリングは行いません。</p>{(syncState || connectionError) && <p className="notice" role="status">{connectionError || syncState}</p>}
     </article>
 
-    <article className="panel"><h2>バックアップ</h2><p>Safariのサイトデータ削除や別端末への移行に備えて、定期的にJSONを書き出してください。画像・API詳細キャッシュは含みません。</p><div className="button-row"><button className="primary" onClick={exportData}>JSONを書き出す</button><button className="secondary" onClick={() => fileRef.current?.click()}>JSONから復元</button><input ref={fileRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(e) => importFile(e.target.files?.[0])} /></div><p className="muted">夫婦それぞれの端末で独立保存されます。自動同期・アカウント機能はありません。</p></article>
+    <article className="panel"><h2>バックアップ</h2><p>Safariのサイトデータ削除や別端末への移行に備えて、定期的にJSONを書き出してください。画像・API詳細キャッシュは含みません。</p><div className="button-row"><button className="primary" onClick={exportData}>JSONを書き出す</button><button className="secondary" onClick={() => fileRef.current?.click()}>JSONから復元</button><input ref={fileRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(e) => importFile(e.target.files?.[0])} /></div><p className="muted">夫婦それぞれの端末で独立保存されます。自動同期・アカウント機能はありません。</p>{importState && <p className="notice" role="status">{importState}</p>}</article>
 
     <article className="panel"><h2>ホーム画面に追加</h2><p>iPhone Safariの共有メニューから「ホーム画面に追加」を選ぶと、PWAとして全画面に近い形で利用できます。更新が反映されない場合は設定の「手動更新」後に再読み込みしてください。</p></article>
 
-    <article className="panel danger-zone"><h2>データ削除</h2><p>この端末のlocalStorageだけを削除します。API側や他端末には影響しません。</p><button className="danger" onClick={clear}>全データを削除</button></article>
+    <article className="panel danger-zone"><h2>データ削除</h2><p>この端末のlocalStorageだけを削除します。API側や他端末には影響しません。</p><button className="danger" onClick={clear}>全データを削除</button>{deleteError && <p className="error-text" role="alert">{deleteError}</p>}</article>
 
     <div className="section-heading"><div><p className="eyebrow">SOURCES</p><h2>出典・利用条件</h2></div></div>
     <div className="sources">{sources.map((source) => <article className="source-card" key={source.url}><div><h3>{source.title}</h3><span>確認日 {source.checked}</span></div><p>{source.note}</p><a href={source.url} target="_blank" rel="noreferrer">原典を開く ↗</a></article>)}</div>

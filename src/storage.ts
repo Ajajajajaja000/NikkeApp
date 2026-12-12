@@ -34,6 +34,51 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+type Check = (value: unknown) => boolean;
+const isText: Check = (value) => typeof value === "string";
+const isNumber: Check = (value) => typeof value === "number" && Number.isFinite(value);
+const isBoolean: Check = (value) => typeof value === "boolean";
+const oneOf = (...choices: string[]): Check => (value) => typeof value === "string" && choices.includes(value);
+const arrayOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check);
+
+function shape(required: Record<string, Check>, optional: Record<string, Check> = {}): Check {
+  return (value) => isObject(value)
+    && Object.entries(required).every(([key, check]) => check(value[key]))
+    && Object.entries(optional).every(([key, check]) => value[key] === undefined || check(value[key]));
+}
+
+const isSkills: Check = (value) => Array.isArray(value) && value.length === 3 && value.every(isNumber);
+const isOption = shape({ name: isText }, { id: isNumber, rank: isNumber, value: isNumber, unit: isText });
+const isGearSlot = shape(
+  { tier: isText, level: isNumber, overload: isBoolean },
+  { id: isNumber, name: isText, icon: isText, corporation: isText, options: arrayOf(isOption) },
+);
+const isGear = shape({}, { head: isGearSlot, chest: isGearSlot, arms: isGearSlot, legs: isGearSlot });
+const isCube = shape({ name: isText, level: isNumber }, { id: isNumber });
+const isCollection = shape({ rarity: oneOf("なし", "R", "SR", "SSR"), level: isNumber, treasure: isBoolean }, { id: isNumber, name: isText });
+const isOverloadCondition: Check = (value) => isObject(value) && (
+  value.type === "present" || value.type === "absent"
+  || (value.type === "lines" && isNumber(value.minimum) && (value.recommended === undefined || isNumber(value.recommended)))
+  || (value.type === "percent" && isNumber(value.minimum))
+);
+const isOverloadTarget = shape({ effect: isText, condition: isOverloadCondition, priority: oneOf("required", "optional") });
+const isGrowthTarget = shape({}, {
+  skills: isSkills, gearTier: isText, overloadCount: isNumber, cubeLevel: isNumber, overloadGoals: arrayOf(isOverloadTarget),
+});
+const statusFields = {
+  level: isNumber, limitBreak: isNumber, combatPower: isNumber, skills: isSkills, gear: isGear, cube: isCube, collection: isCollection,
+};
+const isSnapshot = shape({ fetchedAt: isText, source: isText }, statusFields);
+const isNikkeRecord = shape({ owned: isBoolean, favorite: isBoolean }, {
+  ...statusFields, displayName: isText, growthPriority: oneOf("high", "medium", "low"), target: isGrowthTarget,
+  notes: isText, manualUpdatedAt: isText, imported: isSnapshot,
+});
+const isCoreDust = shape({
+  currentLevel: isNumber, targetLevel: isNumber, currentDust: isNumber, hourlyRate: isNumber,
+  cases: shape({ h1: isNumber, h2: isNumber, h8: isNumber, h12: isNumber, h24: isNumber }),
+});
+const isMetadata = shape({ fetchedAt: isText, source: isText, count: isNumber });
+
 export function validateImport(value: unknown): AppData {
   if (!isObject(value) || (value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5) || !isObject(value.profile)) {
     throw new Error("対応していないバックアップ形式です（データバージョン2〜5が必要です）。");
@@ -42,14 +87,18 @@ export function validateImport(value: unknown): AppData {
   if (typeof item.id !== "string" || typeof item.name !== "string" || !isObject(item.records)) {
     throw new Error("端末データが壊れています。");
   }
-  if (value.version === 2 || value.version === 3 || value.version === 4) {
-    const migrated = structuredClone(value) as Record<string, unknown>;
-    migrated.version = 5;
-    const migratedProfile = migrated.profile as Record<string, unknown>;
-    if (value.version === 2 || value.version === 3) {
-      delete migratedProfile.savedTeams;
-      const records = migratedProfile.records as Record<string, Record<string, unknown>>;
-      for (const record of Object.values(records)) {
+  const normalized = value.version === 5 ? value : structuredClone({
+    ...value,
+    version: 5,
+    profile: { ...item, records: item.records },
+  });
+  const normalizedProfile = normalized.profile as Record<string, unknown>;
+  const records = normalizedProfile.records as Record<string, unknown>;
+  if (value.version === 2 || value.version === 3) delete normalizedProfile.savedTeams;
+
+  for (const [id, record] of Object.entries(records)) {
+    if (isObject(record)) {
+      if (value.version === 2 || value.version === 3) {
         // v2では所持切替だけでも初期値が「手入力」として保存された。編集日時がない初期値だけを除き、v3の取込値を表示できるようにする。
         if (value.version === 2 && !record.manualUpdatedAt) {
           if (JSON.stringify(record.skills) === "[1,1,1]") delete record.skills;
@@ -57,26 +106,26 @@ export function validateImport(value: unknown): AppData {
           if (JSON.stringify(record.collection) === JSON.stringify({ rarity: "なし", level: 0, treasure: false })) delete record.collection;
           if (record.gear && JSON.stringify(record.gear) === JSON.stringify(defaultGear())) delete record.gear;
         }
-        const target = record.target as Record<string, unknown> | undefined;
-        if (target && Array.isArray(target.overloadGoals)) target.overloadGoals = target.overloadGoals.map((goal) => {
-          const old = goal as { effect?: unknown; target?: unknown };
-          return typeof old.effect === "string" && typeof old.target === "string" ? parseOverloadTarget(old.effect, old.target) : goal;
-        });
+        const target = record.target;
+        if (isObject(target) && Array.isArray(target.overloadGoals)) {
+          target.overloadGoals = target.overloadGoals.map((goal: unknown) => (
+            isObject(goal) && typeof goal.effect === "string" && typeof goal.target === "string"
+              ? parseOverloadTarget(goal.effect, goal.target) : goal
+          ));
+        }
       }
     }
-    return migrated as unknown as AppData;
+    if (!isNikkeRecord(record)) throw new Error(`所持・育成記録（ID ${id}）の形式が正しくありません。`);
   }
-  return value as unknown as AppData;
+  if (!isCoreDust(normalizedProfile.coreDust) || !shape({}, { catalogMeta: isMetadata, blablaMeta: isMetadata })(normalized)) {
+    throw new Error("端末データが壊れています。");
+  }
+  return normalized as unknown as AppData;
 }
 
 export function loadAppData(): AppData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultData();
-    return validateImport(JSON.parse(raw));
-  } catch {
-    return createDefaultData();
-  }
+  const raw = localStorage.getItem(STORAGE_KEY);
+  return raw === null ? createDefaultData() : validateImport(JSON.parse(raw));
 }
 
 export function saveAppData(data: AppData): void {

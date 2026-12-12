@@ -56,12 +56,28 @@ describe("backup schema", () => {
     ]);
   });
 
+  it.each([
+    [5, null],
+    [5, { owned: true, favorite: false, imported: { source: "fixture", fetchedAt: "2026-11-03", skills: {} } }],
+    [4, { owned: true, favorite: false, gear: { head: { tier: "OL", level: 5, overload: true, options: [null] } } }],
+    [3, { owned: true, favorite: false, target: { overloadGoals: [{ effect: "攻撃力増加", priority: "required" }] } }],
+    [2, { owned: true, favorite: false, target: { overloadGoals: [null] } }],
+  ])("バージョン%iの壊れた育成記録を復元前に拒否する", (version, record) => {
+    const data = createDefaultData();
+    const backup = { ...data, version, profile: { ...data.profile, records: { "447001": record } } };
+    expect(() => validateImport(backup)).toThrow(/447001.*形式が正しくありません/);
+  });
+
   it("再読み込み相当でも所持・手入力記録を復元する", () => {
     useMemoryStorage();
     const data = createDefaultData();
-    data.profile.records["447001"] = { owned: true, favorite: true, displayName: "レッドフード", level: 321, notes: "API停止時も保持" };
+    data.profile.records["447001"] = {
+      owned: true, favorite: true, displayName: "レッドフード", level: 321, notes: "API停止時も保持",
+      imported: { fetchedAt: "2026-11-03T00:00:00Z", source: "fixture", skills: [9, 10, 7] },
+      target: { overloadGoals: [{ effect: "攻撃力増加", condition: { type: "lines", minimum: 3 }, priority: "required" }] },
+    };
     saveAppData(data);
     const restored = loadAppData();
-    expect(restored.profile.records["447001"]).toMatchObject({ owned: true, level: 321, notes: "API停止時も保持" });
+    expect(restored).toEqual(data);
   });
 });

@@ -123,6 +123,7 @@ export function extractBlablaId(input: string): string {
 
 function firstNumber(...values: unknown[]): number | undefined {
   for (const value of values) {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) continue;
     const number = Number(value);
     if (Number.isFinite(number)) return number;
   }
@@ -131,7 +132,7 @@ function firstNumber(...values: unknown[]): number | undefined {
 
 type MasterItem = { id: number; name: string; icon?: string; rare?: string; slot?: string; corporation?: string; rank?: number };
 export interface ImportedRosterRow { nameCode: number; resourceId?: number; snapshot: ImportedSnapshot }
-export interface ImportedRoster { rows: ImportedRosterRow[]; area?: number; fetchedAt: string }
+export interface ImportedRoster { rows: ImportedRosterRow[]; skippedDetails: number; area?: number; fetchedAt: string }
 
 function numericEntries(source: JsonObject, pattern: RegExp): number[] {
   return Object.entries(source).filter(([key]) => pattern.test(key)).map(([, value]) => firstNumber(value)).filter((value): value is number => value !== undefined && value > 0);
@@ -143,7 +144,11 @@ function parseGear(detail: JsonObject, equips: Map<number, MasterItem>, options:
   const result: Partial<Record<GearSlot, GearRecord>> = {};
   for (const rawSlot of ["head", "torso", "arm", "leg"]) {
     const tid = firstNumber(detail[`${rawSlot}_equip_tid`]);
-    if (!tid) continue;
+    if (tid === undefined) continue;
+    if (tid === 0) {
+      result[normalizeSlot(rawSlot)] = { tier: "未設定", level: 0, overload: false };
+      continue;
+    }
     const master = equips.get(tid);
     const optionIds = numericEntries(detail, new RegExp(`^${rawSlot}_equip_.*(option|effect).*`, "i"));
     const parsedOptions: OverloadOption[] = [...new Set(optionIds)].map((id) => {
@@ -169,7 +174,8 @@ function parseGear(detail: JsonObject, equips: Map<number, MasterItem>, options:
 
 function parseCollection(detail: JsonObject, favorites: Map<number, MasterItem>): CollectionRecord | undefined {
   const id = firstNumber(detail.favorite_item_tid, detail.favorite_tid, detail.collection_item_tid, detail.collection_tid);
-  if (!id) return undefined;
+  if (id === undefined) return undefined;
+  if (id === 0) return { rarity: "なし", level: 0, treasure: false };
   const master = favorites.get(id);
   const rawRare = master?.rare;
   const rarity = rawRare === "R" || rawRare === "SR" || rawRare === "SSR" ? rawRare : "なし";
@@ -184,14 +190,14 @@ function listMap(json: unknown, key: string): Map<number, MasterItem> {
   }));
 }
 
-export async function importBlablaRoster(input: string, area?: number): Promise<ImportedRoster> {
+export async function importBlablaRoster(input: string, area?: number, signal?: AbortSignal): Promise<ImportedRoster> {
   const blablaId = extractBlablaId(input);
   const areaQuery = area ? `?area=${area}` : "";
   const [rosterRaw, equipsRaw, optionsRaw, cubesRaw, favoritesRaw, idMapRaw] = await Promise.all([
-    getJson(`${API_BASE}/api/user/${encodeURIComponent(blablaId)}/roster${areaQuery}`),
-    getJson(`${API_BASE}/api/equips?lang=ja&limit=500`), getJson(`${API_BASE}/api/equips/options?lang=ja&limit=500`),
-    getJson(`${API_BASE}/api/cubes?lang=ja&limit=500`), getJson(`${API_BASE}/api/favorites?lang=ja&limit=500`),
-    getJson(`${API_BASE}/api/tables/character_id_map.json`),
+    getJson(`${API_BASE}/api/user/${encodeURIComponent(blablaId)}/roster${areaQuery}`, signal),
+    getJson(`${API_BASE}/api/equips?lang=ja&limit=500`, signal), getJson(`${API_BASE}/api/equips/options?lang=ja&limit=500`, signal),
+    getJson(`${API_BASE}/api/cubes?lang=ja&limit=500`, signal), getJson(`${API_BASE}/api/favorites?lang=ja&limit=500`, signal),
+    getJson(`${API_BASE}/api/tables/character_id_map.json`, signal),
   ]);
   return parseRosterPayload(rosterRaw, equipsRaw, optionsRaw, cubesRaw, favoritesRaw, idMapRaw);
 }
@@ -200,36 +206,61 @@ export function parseRosterPayload(rosterRaw: unknown, equipsRaw: unknown, optio
   const areas = Array.isArray(obj(rosterRaw).areas) ? obj(rosterRaw).areas as unknown[] : [];
   const selected = areas.map(obj).find((item) => Array.isArray(item.characters) && item.characters.length > 0);
   if (!selected) throw new Error("公開された所持ニケを取得できませんでした。共有設定を確認してください。");
-  const characters = (selected.characters as unknown[]).map(obj);
+  const characters = new Map<number, JsonObject>();
+  for (const raw of selected.characters as unknown[]) {
+    const item = obj(raw);
+    const code = firstNumber(item.name_code);
+    if (code && !characters.has(code)) characters.set(code, item);
+  }
   const details = (Array.isArray(selected.details) ? selected.details : []).map(obj);
-  if (details.length < characters.length * 0.8) throw new Error("詳細データが不足していたため取り込みませんでした。保存済みデータは変更していません。");
-  const detailByCode = new Map(details.map((item) => [firstNumber(item.name_code), item]));
+  const detailByCode = new Map<number, { detail: JsonObject; skills: [number, number, number] }>();
+  for (const detail of details) {
+    const code = firstNumber(detail.name_code);
+    const first = firstNumber(detail.skill1_lv) ?? 0;
+    const second = firstNumber(detail.skill2_lv) ?? 0;
+    const burst = firstNumber(detail.ulti_skill_lv, detail.burst_lv) ?? 0;
+    if (code && first > 0 && second > 0 && burst > 0) detailByCode.set(code, { detail, skills: [first, second, burst] });
+  }
   const effects = new Map((Array.isArray(selected.stateEffects) ? selected.stateEffects : []).map((raw) => { const item = obj(raw); return [Number(item.id), item]; }));
   const equips = listMap(equipsRaw, "equips"), options = listMap(optionsRaw, "options"), cubes = listMap(cubesRaw, "cubes"), favorites = listMap(favoritesRaw, "favorites");
   const idRows = Array.isArray(idMapRaw) ? idMapRaw.map(obj) : [];
   const resourceByCode = new Map<number, number>();
   for (const row of idRows) { const code = firstNumber(row.name_code), resource = firstNumber(row.resource_id); if (code && resource && !resourceByCode.has(code)) resourceByCode.set(code, resource); }
   const fetchedAt = now.toISOString();
-  const rows = characters.map((item): ImportedRosterRow | null => {
-    const nameCode = firstNumber(item.name_code); if (!nameCode) return null;
-    const detail = detailByCode.get(nameCode) ?? {};
+  const rows: ImportedRosterRow[] = [];
+  for (const [nameCode, item] of characters) {
+    const entry = detailByCode.get(nameCode);
+    if (!entry) continue;
+    const { detail, skills } = entry;
     const cubeId = firstNumber(detail.cube_tid, detail.cube_id, detail.harmony_cube_tid);
     const cubeMaster = cubeId ? cubes.get(cubeId) : undefined;
     const grade = firstNumber(item.grade), core = firstNumber(item.core);
-    return { nameCode, resourceId: resourceByCode.get(nameCode), snapshot: {
+    rows.push({ nameCode, resourceId: resourceByCode.get(nameCode), snapshot: {
       level: firstNumber(item.lv, item.level), limitBreak: grade !== undefined || core !== undefined ? Math.min(3, grade ?? 0) + Math.max(0, core ?? 0) : undefined,
       combatPower: firstNumber(item.combat, item.combat_power),
-      skills: [firstNumber(detail.skill1_lv) ?? 1, firstNumber(detail.skill2_lv) ?? 1, firstNumber(detail.ulti_skill_lv, detail.burst_lv) ?? 1],
+      skills,
       gear: parseGear(detail, equips, options, effects),
-      cube: cubeId ? { id: cubeId, name: cubeMaster?.name ?? "キューブ情報未取得", level: firstNumber(detail.cube_lv, detail.cube_level, detail.harmony_cube_lv) ?? 0 } : undefined,
+      cube: cubeId === 0 ? { name: "なし", level: 0 } : cubeId ? { id: cubeId, name: cubeMaster?.name ?? "キューブ情報未取得", level: firstNumber(detail.cube_lv, detail.cube_level, detail.harmony_cube_lv) ?? 0 } : undefined,
       collection: parseCollection(detail, favorites), fetchedAt, source: "BlablaLink公開プロフィール / 非公式NIKKE API roster",
-    } };
-  }).filter((row): row is ImportedRosterRow => row !== null);
-  if (!rows.length) throw new Error("所持ニケが0件だったため取り込みませんでした。");
-  return { rows, area: firstNumber(selected.area), fetchedAt };
+    } });
+  }
+  if (!characters.size) throw new Error("所持ニケが0件だったため取り込みませんでした。");
+  if (rows.length < characters.size * 0.8) throw new Error("詳細データが不足していたため取り込みませんでした。保存済みデータは変更していません。");
+  return { rows, skippedDetails: characters.size - rows.length, area: firstNumber(selected.area), fetchedAt };
 }
 
 export function mergeImportedRecord(current: NikkeRecord | undefined, snapshot: ImportedSnapshot): NikkeRecord {
   // 旧版の手入力フィールドはバックアップ互換のため保持するが、画面表示では最新の取込値を正とする。
-  return { ...(current ?? { owned: true, favorite: false }), owned: true, imported: snapshot };
+  const previous = current?.imported;
+  const { gear, ...fields } = snapshot;
+  // 応答にない項目は前回値を維持し、未装備が明示された場合は今回の値で置き換える。
+  const imported: ImportedSnapshot = { ...previous, fetchedAt: snapshot.fetchedAt, source: snapshot.source };
+  for (const key of ["level", "limitBreak", "combatPower"] as const) {
+    if (fields[key] !== undefined) imported[key] = fields[key];
+  }
+  if (fields.skills !== undefined) imported.skills = fields.skills;
+  if (fields.cube !== undefined) imported.cube = fields.cube;
+  if (fields.collection !== undefined) imported.collection = fields.collection;
+  if (gear && Object.keys(gear).length > 0) imported.gear = { ...previous?.gear, ...gear };
+  return { ...(current ?? { owned: true, favorite: false }), owned: true, imported };
 }
