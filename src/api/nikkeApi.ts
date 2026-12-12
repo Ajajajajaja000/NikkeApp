@@ -49,20 +49,29 @@ export function normalizeCharacter(raw: unknown): CharacterSummary {
   };
 }
 
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+async function getResponse(url: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { signal, headers: { Accept: "application/json" } });
+    response = await fetch(url, { ...options, headers: { Accept: "application/json" } });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new Error("通信できませんでした。インターネット接続を確認して、もう一度お試しください。");
   }
   if (!response.ok) {
+    if (!url.startsWith(`${API_BASE}/api/user/`)) throw new Error(`APIでエラーが発生しました（HTTP ${response.status}）。`);
     const reason = response.status === 400 ? "共有URLの形式またはサーバー情報が正しくありません。共有URL全体をコピーし直してください。" : response.status === 404 ? "共有プロフィールが非公開、または見つかりません。BlablaLinkの公開設定を確認してください。" : response.status === 429 ? "短時間に更新が集中しています。しばらく待ってから再試行してください。" : response.status === 502 ? "BlablaLink側との接続に失敗しました（HTTP 502）。保存済みデータは変更していません。時間を置いて再試行してください。" : response.status === 503 ? "BlablaLink取込APIは現在利用できません（HTTP 503）。時間を置いて再試行してください。" : `APIでエラーが発生しました（HTTP ${response.status}）。保存済みデータは変更していません。`;
     throw new Error(reason);
   }
+  return response;
+}
+
+async function readJson(response: Response): Promise<unknown> {
   try { return await response.json(); }
   catch { throw new Error("APIの応答を読み取れませんでした。時間を置いて再試行してください。"); }
+}
+
+async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  return readJson(await getResponse(url, { signal }));
 }
 
 export function blablaErrorMessage(error: unknown): string {
@@ -74,12 +83,29 @@ export function blablaErrorMessage(error: unknown): string {
   return "BlablaLinkからの取り込みに失敗しました。保存済みデータは変更していません。時間を置いて再試行してください。";
 }
 
-export async function fetchCatalog(signal?: AbortSignal): Promise<CharacterSummary[]> {
+export interface CatalogResult {
+  characters: CharacterSummary[];
+  fetchedAt: string;
+  fromCache: boolean;
+}
+
+export async function fetchCatalog(fresh = false): Promise<CatalogResult> {
   const fields = "id,resourceId,name,rarity,class,burst,corporation,element,weapon,images.icon";
-  const json = obj(await getJson(`${API_BASE}/api/nikkes?lang=ja&limit=500&fields=${encodeURIComponent(fields)}`, signal));
+  const response = await getResponse(`${API_BASE}/api/nikkes?lang=ja&limit=500&fields=${encodeURIComponent(fields)}`, { cache: fresh ? "reload" : "no-cache" });
+  const json = obj(await readJson(response));
   const characters = Array.isArray(json.characters) ? json.characters : [];
   if (characters.length === 0) throw new Error("キャラ一覧が空でした。");
-  return characters.map(normalizeCharacter);
+  const fetchedAt = response.headers.get("X-Nikke-Catalog-Fetched-At");
+  const fromCache = response.headers.get("X-Nikke-From-Cache") === "1";
+  // 旧版のService Workerが制御している間は、手動更新の応答が新しいことを確認できない。
+  if (fresh && (fromCache || (!fetchedAt && navigator.serviceWorker?.controller))) {
+    throw new Error("マスターデータの新しい応答を確認できませんでした。再読み込み後にお試しください。");
+  }
+  return {
+    characters: characters.map(normalizeCharacter),
+    fetchedAt: fetchedAt ?? new Date().toISOString(),
+    fromCache,
+  };
 }
 
 export async function fetchCharacterDetail(id: string, signal?: AbortSignal): Promise<CharacterDetail> {
@@ -104,7 +130,8 @@ export function extractBlablaId(input: string): string {
   const pastedUrl = cleaned.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[\])}>、。]+$/g, "") ?? cleaned;
   try {
     const url = new URL(pastedUrl);
-    const id = url.searchParams.get("openid") ?? url.searchParams.get("blablaid");
+    const params = new URLSearchParams(url.search.replace(/\+/g, "%2B"));
+    const id = params.get("openid") ?? params.get("blablaid");
     if (!id) throw new Error("リンクにopenidがありません。");
     if (!isOpenid(id)) throw new Error("openidの形式を確認してください。");
     return id;

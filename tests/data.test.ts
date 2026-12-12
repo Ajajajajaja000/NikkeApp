@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { blablaErrorMessage, extractBlablaId, mergeImportedRecord, normalizeCharacter } from "../src/api/nikkeApi";
-import { effectiveLevel, effectiveSkills } from "../src/rules/growth";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { blablaErrorMessage, extractBlablaId, fetchCatalog, mergeImportedRecord, normalizeCharacter } from "../src/api/nikkeApi";
+import { effectiveLevel, effectiveOwned, effectiveSkills } from "../src/rules/growth";
 import { overloadRecommendation, overloadRecommendationCount, overloadTreasureRecommendationCount } from "../src/data/overloadRecommendations";
 import { releaseOrderResourceIds } from "../src/data/releaseOrder";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("character identity and import", () => {
   it("レッドフードとラピ：レッドフードを別IDで保持する", () => {
@@ -36,6 +38,23 @@ describe("character identity and import", () => {
     expect(extractBlablaId(`\u200Bhttps://www.blablalink.com/user?openid=${id}。`)).toBe(id);
   });
 
+  it("未エンコード・エンコード済み両方のBase64の+を空白に変換しない", () => {
+    const id = "Example+Abc/42==";
+    expect(extractBlablaId(`https://www.blablalink.com/user?openid=${id}&area=83`)).toBe(id);
+    expect(extractBlablaId(`https://www.blablalink.com/user?blablaid=${encodeURIComponent(id)}`)).toBe(id);
+  });
+
+  it("マスターの手動更新ではキャッシュ応答を拒否し、通常読込では取得日時を維持する", async () => {
+    const fetchedAt = "2026-11-03T00:00:00Z";
+    const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => new Response(JSON.stringify({ characters: [{ id: 1, name: "テスト" }] }), {
+      headers: { "X-Nikke-Catalog-Fetched-At": fetchedAt, "X-Nikke-From-Cache": "1" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await fetchCatalog()).toMatchObject({ fetchedAt, fromCache: true });
+    await expect(fetchCatalog(true)).rejects.toThrow(/新しい応答を確認できません/);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ cache: "reload" });
+  });
+
   it("不正な文字列ではブラウザー固有エラーをそのまま表示しない", () => {
     expect(() => extractBlablaId("openidのうしろ")).toThrow("BlablaLink共有URLを確認してください");
     expect(blablaErrorMessage(new TypeError("Failed to construct 'URL': Invalid URL"))).toMatch(/共有URLを読み取れません/);
@@ -50,6 +69,15 @@ describe("character identity and import", () => {
     expect(merged.cube?.name).toBe("手入力キューブ");
     expect(merged.imported?.cube?.name).toBe("APIキューブ");
     expect(merged.imported?.level).toBe(300);
+  });
+
+  it("再取り込みで所持の取込値を更新しても、手動の未所持を優先する", () => {
+    const merged = mergeImportedRecord({ owned: false, ownedOverride: false, favorite: false }, {
+      fetchedAt: "2026-11-03T00:00:00Z", source: "test",
+    });
+    expect(merged.owned).toBe(true);
+    expect(effectiveOwned(merged)).toBe(false);
+    expect(effectiveOwned({ ...merged, ownedOverride: undefined })).toBe(true);
   });
 
   it("表示上はBlablaLink取込値を旧手入力値より優先する", () => {

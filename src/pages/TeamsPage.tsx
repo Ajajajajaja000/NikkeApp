@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { communityPurposes, communityTeams, type CommunityPurpose, type CommunityTeamMember } from "../data/communityTeams";
 import type { CharacterSummary, NikkeRecord } from "../types";
 import { burstLabel, elementLabel } from "../presentation/labels";
+import { effectiveOwned } from "../rules/growth";
 
 interface Props {
   catalog: CharacterSummary[];
@@ -20,7 +21,7 @@ export function TeamsPage({ catalog, records }: Props) {
     .filter((team) => team.purpose === purpose)
     .map((team) => {
       const resolved = team.members.map((member) => ({ member, character: resolveMember(member, catalog) }));
-      const ownedCount = resolved.filter(({ character }) => character && records[character.id]?.owned).length;
+      const ownedCount = resolved.filter(({ character }) => character && effectiveOwned(records[character.id])).length;
       return { team, resolved, ownedCount };
     })
     .sort((a, b) => b.ownedCount - a.ownedCount), [purpose, catalog, records]);
@@ -54,7 +55,7 @@ export function TeamsPage({ catalog, records }: Props) {
         <div className="team-line" aria-label={`${entry.team.title}のメンバー`}>
           {entry.resolved.map(({ member, character }, index) => {
             const record = character ? records[character.id] : undefined;
-            const owned = Boolean(record?.owned);
+            const owned = effectiveOwned(record);
             const treasure = Boolean(record?.imported?.collection?.treasure);
             return <div className={`team-member ${owned ? "is-owned" : ""}`} key={`${member.resourceId ?? member.name}-${index}`}>
               <span className="position">{index + 1}</span>
@@ -88,7 +89,7 @@ export function TeamsPage({ catalog, records }: Props) {
                   <span className="substitution-arrow" aria-label="の代替">→</span>
                   <div className="substitution-candidates">{substitution.candidates.map((candidate) => {
                     const character = resolveMember(candidate, catalog);
-                    const owned = Boolean(character && records[character.id]?.owned);
+                    const owned = character ? effectiveOwned(records[character.id]) : false;
                     return <span className={`substitute-chip ${owned ? "is-owned" : ""}`} key={`${candidate.resourceId ?? candidate.name}`}>
                       <span>{character?.name ?? candidate.name}</span>
                       <small>{owned ? "所持" : "未所持"}</small>
@@ -102,7 +103,7 @@ export function TeamsPage({ catalog, records }: Props) {
             <div className="community-source">
               <span>掲載元更新日：{entry.team.source.updated.replaceAll("-", "/")}</span>
               <span>確認日：{entry.team.source.checked.replaceAll("-", "/")}</span>
-              <span>掲載元：{entry.team.source.title}</span>
+              <a href={entry.team.source.url} target="_blank" rel="noreferrer">掲載元を開く · {entry.team.source.title}</a>
             </div>
           </div>
         </details>

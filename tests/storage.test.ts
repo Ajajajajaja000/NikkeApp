@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDefaultData, loadAppData, saveAppData, validateImport } from "../src/storage";
+import { createDefaultData, loadAppData, mergeRecord, saveAppData, updateStoredAppData, validateImport } from "../src/storage";
+import { effectiveOwned } from "../src/rules/growth";
 
 function useMemoryStorage() {
   const values = new Map<string, string>();
@@ -22,24 +23,24 @@ describe("backup schema", () => {
   });
 
   it("不正なバージョンを拒否する", () => {
-    expect(() => validateImport({ version: 99, profile: {} })).toThrow(/バージョン2〜5/);
+    expect(() => validateImport({ version: 99, profile: {} })).toThrow(/バージョン2〜6/);
   });
 
-  it("バージョン2を5へ移行する", () => {
+  it("バージョン2を6へ移行する", () => {
     const old = { ...createDefaultData(), version: 2 };
     old.profile.records.x = { owned: true, favorite: false, skills: [1, 1, 1], cube: { name: "なし", level: 0 } };
     const migrated = validateImport(JSON.parse(JSON.stringify(old)));
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.profile.records.x.skills).toBeUndefined();
     expect(migrated.profile.records.x.cube).toBeUndefined();
   });
 
-  it("バージョン4を5へ移行し既存の育成対象を中優先度として扱える", () => {
+  it("バージョン4を6へ移行し既存の育成対象を中優先度として扱える", () => {
     const old = JSON.parse(JSON.stringify(createDefaultData()));
     old.version = 4;
     old.profile.records.x = { owned: true, favorite: true };
     const migrated = validateImport(old);
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.profile.records.x.growthPriority).toBeUndefined();
   });
 
@@ -57,6 +58,7 @@ describe("backup schema", () => {
   });
 
   it.each([
+    [6, { owned: true, favorite: false, ownedOverride: "未所持" }],
     [5, null],
     [5, { owned: true, favorite: false, imported: { source: "fixture", fetchedAt: "2026-11-03", skills: {} } }],
     [4, { owned: true, favorite: false, gear: { head: { tier: "OL", level: 5, overload: true, options: [null] } } }],
@@ -66,6 +68,36 @@ describe("backup schema", () => {
     const data = createDefaultData();
     const backup = { ...data, version, profile: { ...data.profile, records: { "447001": record } } };
     expect(() => validateImport(backup)).toThrow(/447001.*形式が正しくありません/);
+  });
+
+  it("旧版の取込済み・手動未所持と、育成だけを指定した未所持を区別する", () => {
+    const old = { ...createDefaultData(), version: 5 };
+    old.profile.records.imported = {
+      owned: false, favorite: true, imported: { fetchedAt: "2026-11-03", source: "fixture" },
+    };
+    old.profile.records.favoriteOnly = { owned: false, favorite: true };
+    const { records } = validateImport(old).profile;
+    expect(records.imported).toMatchObject({ owned: true, ownedOverride: false });
+    expect(effectiveOwned(records.imported)).toBe(false);
+    expect(effectiveOwned({ ...records.imported, ownedOverride: undefined })).toBe(true);
+    expect(records.favoriteOnly.ownedOverride).toBeUndefined();
+  });
+
+  it("重なる保存で最新の値へ変更を適用し、完了時に両方がlocalStorageにある", async () => {
+    useMemoryStorage();
+    const change = (id: string, patch: Parameters<typeof mergeRecord>[1]) => updateStoredAppData((current) => ({
+      ...current,
+      profile: { ...current.profile, records: { ...current.profile.records, [id]: mergeRecord(current.profile.records[id], patch) } },
+    }));
+    await Promise.all([
+      change("447001", { favorite: true }),
+      change("201601", { ownedOverride: true }),
+      change("447001", { growthPriority: "high" }),
+    ]);
+    expect(loadAppData().profile.records).toMatchObject({
+      "447001": { favorite: true, growthPriority: "high" },
+      "201601": { ownedOverride: true },
+    });
   });
 
   it("再読み込み相当でも所持・手入力記録を復元する", () => {

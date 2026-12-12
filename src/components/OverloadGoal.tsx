@@ -8,13 +8,14 @@ const effectOptions = ["有利コードダメージ増加", "攻撃力増加", "
 interface Props {
   record: NikkeRecord;
   recommendation: OverloadRecommendation | undefined;
-  onChange: (goals: OverloadTarget[] | undefined) => void;
+  onChange: (goals: OverloadTarget[] | undefined) => Promise<boolean>;
 }
 
 export function OverloadGoal({ record, recommendation, onChange }: Props) {
   const goals = effectiveOverloadTargets(record, recommendation);
   const manual = record.target?.overloadGoals !== undefined;
   const [draft, setDraft] = useState<OverloadTarget[] | null>(null);
+  const [saving, setSaving] = useState(false);
   const editing = draft !== null;
   const visibleGoals = draft ?? goals;
   const draftValid = draft?.every((goal) => goal.condition.type !== "lines" || (Number.isInteger(goal.condition.minimum) && goal.condition.minimum >= 1 && goal.condition.minimum <= 4))
@@ -23,13 +24,17 @@ export function OverloadGoal({ record, recommendation, onChange }: Props) {
   const recommendationPending = recommendation?.reviewStatus === "unverified";
   const startEditing = () => setDraft(goals.length ? goals.map((goal) => ({ ...goal, condition: { ...goal.condition } })) : [{ effect: "有利コードダメージ増加", condition: { type: "lines", minimum: 1 }, priority: "required" }]);
   const update = (index: number, patch: Partial<OverloadTarget>) => setDraft((current) => current?.map((goal, row) => row === index ? { ...goal, ...patch } : goal) ?? null);
-  const save = () => {
-    if (!draft) return;
-    onChange(draft);
-    setDraft(null);
+  const save = async () => {
+    if (!draft || saving) return;
+    setSaving(true);
+    try {
+      if (await onChange(draft)) setDraft(null);
+    } finally {
+      setSaving(false);
+    }
   };
   const reset = () => {
-    if (window.confirm("このニケの手動オバロ目標を削除して、推奨に戻しますか？")) onChange(undefined);
+    if (window.confirm("このニケの手動オバロ目標を削除して、推奨に戻しますか？")) void onChange(undefined);
   };
   return <section className="overload-goal">
     <div className="overload-goal-head"><h4>オバロ目標</h4>{!editing && <div className="overload-goal-actions">
@@ -44,21 +49,21 @@ export function OverloadGoal({ record, recommendation, onChange }: Props) {
     </div>
     {editing && draft && <div className="overload-goal-editor" aria-label="オバロ目標の手動設定">
       {draft.map((goal, index) => <div className="overload-goal-edit-row" key={`edit-${index}`}>
-        <select aria-label={`オバロ目標${index + 1}の効果`} value={goal.effect} onChange={(event) => update(index, { effect: event.target.value })}>{!effectOptions.includes(goal.effect) && <option>{goal.effect}</option>}{effectOptions.map((effect) => <option key={effect}>{effect}</option>)}</select>
-        <select aria-label={`オバロ目標${index + 1}の判定方法`} value={goal.condition.type} onChange={(event) => {
+        <select aria-label={`オバロ目標${index + 1}の効果`} value={goal.effect} disabled={saving} onChange={(event) => update(index, { effect: event.target.value })}>{!effectOptions.includes(goal.effect) && <option>{goal.effect}</option>}{effectOptions.map((effect) => <option key={effect}>{effect}</option>)}</select>
+        <select aria-label={`オバロ目標${index + 1}の判定方法`} value={goal.condition.type} disabled={saving} onChange={(event) => {
           const type = event.target.value;
           update(index, { condition: type === "lines" ? { type, minimum: 1 } : type === "percent" ? { type, minimum: 1 } : type === "absent" ? { type } : { type: "present" }, ...(type === "absent" ? { priority: "required" as const } : {}) });
         }}><option value="lines">枠数</option><option value="percent">合計値（%）</option><option value="present">付いていればOK</option><option value="absent">付けない（非推奨）</option></select>
-        {(goal.condition.type === "lines" || goal.condition.type === "percent") && <label className="overload-number"><input type="number" min={goal.condition.type === "lines" ? 1 : 0.1} max={goal.condition.type === "lines" ? 4 : undefined} step={goal.condition.type === "lines" ? 1 : 0.1} aria-label={`オバロ目標${index + 1}の目標値`} value={goal.condition.minimum} onChange={(event) => {
+        {(goal.condition.type === "lines" || goal.condition.type === "percent") && <label className="overload-number"><input type="number" min={goal.condition.type === "lines" ? 1 : 0.1} max={goal.condition.type === "lines" ? 4 : undefined} step={goal.condition.type === "lines" ? 1 : 0.1} aria-label={`オバロ目標${index + 1}の目標値`} value={goal.condition.minimum} disabled={saving} onChange={(event) => {
           const minimum = Number(event.target.value);
           update(index, { condition: goal.condition.type === "lines" ? { type: "lines", minimum, recommended: goal.condition.recommended } : { type: "percent", minimum } });
         }} /><span>{goal.condition.type === "lines" ? "枠" : "%"}</span></label>}
-        <select aria-label={`オバロ目標${index + 1}の優先度`} value={goal.priority} disabled={goal.condition.type === "absent"} onChange={(event) => update(index, { priority: event.target.value as OverloadTarget["priority"] })}><option value="required">必須</option><option value="optional">任意</option></select>
-        <button type="button" className="icon-button" aria-label={`オバロ目標${index + 1}を削除`} onClick={() => setDraft(draft.filter((_, row) => row !== index))}>×</button>
+        <select aria-label={`オバロ目標${index + 1}の優先度`} value={goal.priority} disabled={saving || goal.condition.type === "absent"} onChange={(event) => update(index, { priority: event.target.value as OverloadTarget["priority"] })}><option value="required">必須</option><option value="optional">任意</option></select>
+        <button type="button" className="icon-button" aria-label={`オバロ目標${index + 1}を削除`} disabled={saving} onClick={() => setDraft(draft.filter((_, row) => row !== index))}>×</button>
       </div>)}
-      <button type="button" className="secondary add-goal" onClick={() => setDraft([...draft, { effect: "有利コードダメージ増加", condition: { type: "lines", minimum: 1 }, priority: "required" }])}>＋ 効果を追加</button>
+      <button type="button" className="secondary add-goal" disabled={saving} onClick={() => setDraft([...draft, { effect: "有利コードダメージ増加", condition: { type: "lines", minimum: 1 }, priority: "required" }])}>＋ 効果を追加</button>
       {!draftValid && <p className="error-text">枠数は1〜4の整数、合計値は0より大きい数値で入力してください。</p>}
-      <div className="edit-decision-row"><button type="button" className="primary" onClick={save} disabled={!draftValid}>変更を保存</button><button type="button" className="secondary" onClick={() => setDraft(null)}>キャンセル</button></div>
+      <div className="edit-decision-row"><button type="button" className="primary" onClick={save} disabled={!draftValid || saving}>{saving ? "保存中…" : "変更を保存"}</button><button type="button" className="secondary" disabled={saving} onClick={() => setDraft(null)}>キャンセル</button></div>
     </div>}
     {result.goals.length > 0 ? <div className="overload-goal-list">{result.goals.map((goal, index) => <div className={`overload-goal-row ${goal.met ? "met" : "missing"} ${goal.kind}`} key={`${goal.effect}-${index}`}>
       <div><strong>{goal.effect}</strong><small>{editing ? "編集中" : manual ? "手動目標" : "推奨"}：{goal.target}</small></div>

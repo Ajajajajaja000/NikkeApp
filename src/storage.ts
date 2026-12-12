@@ -26,7 +26,7 @@ export const emptyRecord = (): NikkeRecord => ({
 const profile = (): LocalProfile => ({ id: "local", name: "この端末", records: {}, coreDust: defaultCoreDust() });
 
 export const createDefaultData = (): AppData => ({
-  version: 5,
+  version: 6,
   profile: profile(),
 });
 
@@ -70,7 +70,7 @@ const statusFields = {
 };
 const isSnapshot = shape({ fetchedAt: isText, source: isText }, statusFields);
 const isNikkeRecord = shape({ owned: isBoolean, favorite: isBoolean }, {
-  ...statusFields, displayName: isText, growthPriority: oneOf("high", "medium", "low"), target: isGrowthTarget,
+  ...statusFields, ownedOverride: isBoolean, displayName: isText, growthPriority: oneOf("high", "medium", "low"), target: isGrowthTarget,
   notes: isText, manualUpdatedAt: isText, imported: isSnapshot,
 });
 const isCoreDust = shape({
@@ -80,16 +80,16 @@ const isCoreDust = shape({
 const isMetadata = shape({ fetchedAt: isText, source: isText, count: isNumber });
 
 export function validateImport(value: unknown): AppData {
-  if (!isObject(value) || (value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5) || !isObject(value.profile)) {
-    throw new Error("対応していないバックアップ形式です（データバージョン2〜5が必要です）。");
+  if (!isObject(value) || ![2, 3, 4, 5, 6].some((version) => value.version === version) || !isObject(value.profile)) {
+    throw new Error("対応していないバックアップ形式です（データバージョン2〜6が必要です）。");
   }
   const item = value.profile;
   if (typeof item.id !== "string" || typeof item.name !== "string" || !isObject(item.records)) {
     throw new Error("端末データが壊れています。");
   }
-  const normalized = value.version === 5 ? value : structuredClone({
+  const normalized = value.version === 6 ? value : structuredClone({
     ...value,
-    version: 5,
+    version: 6,
     profile: { ...item, records: item.records },
   });
   const normalizedProfile = normalized.profile as Record<string, unknown>;
@@ -98,6 +98,11 @@ export function validateImport(value: unknown): AppData {
 
   for (const [id, record] of Object.entries(records)) {
     if (isObject(record)) {
+      // 旧版で取込済みなのに未所持なら、取り込み後に手動で切り替えた状態を引き継ぐ。
+      if (value.version !== 6 && record.imported && record.owned === false && record.ownedOverride === undefined) {
+        record.ownedOverride = false;
+        record.owned = true;
+      }
       if (value.version === 2 || value.version === 3) {
         // v2では所持切替だけでも初期値が「手入力」として保存された。編集日時がない初期値だけを除き、v3の取込値を表示できるようにする。
         if (value.version === 2 && !record.manualUpdatedAt) {
@@ -137,6 +142,19 @@ export function saveAppData(data: AppData): void {
     }
     throw error;
   }
+}
+
+export async function withAppDataLock<T>(operation: () => T): Promise<T> {
+  return navigator.locks ? navigator.locks.request(STORAGE_KEY, operation) : operation();
+}
+
+export function updateStoredAppData(update: (current: AppData) => AppData): Promise<AppData> {
+  return withAppDataLock(() => {
+    const current = loadAppData();
+    const next = update(current);
+    if (next !== current) saveAppData(next);
+    return next;
+  });
 }
 
 export function mergeRecord(base: NikkeRecord | undefined, patch: Partial<NikkeRecord>): NikkeRecord {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CharacterDetail, CharacterSummary, NikkeRecord } from "../types";
+import type { CharacterDetail, CharacterSummary, NikkeRecord, NikkeRecordUpdate } from "../types";
 import { emptyRecord, mergeRecord } from "../storage";
 import { effectiveCollection, effectiveSkills } from "../rules/growth";
 import { overloadRecommendation } from "../data/overloadRecommendations";
@@ -15,17 +15,15 @@ interface Props {
   detail?: CharacterDetail;
   detailLoading?: boolean;
   detailError?: string;
-  onChange: (record: NikkeRecord) => void;
+  onChange: (update: NikkeRecordUpdate) => Promise<boolean>;
 }
 
-type GrowthTarget = NonNullable<NikkeRecord["target"]>;
 type DetailTab = "growth" | "equipment" | "skills";
 
 export function NikkeEditor({ character, record, detail, detailLoading, detailError, onChange }: Props) {
   const [activeTab, setActiveTab] = useState<DetailTab>("growth");
   const value = mergeRecord(emptyRecord(), record ?? {});
   const currentSkills = effectiveSkills(value);
-  const target = value.target ?? {};
   const treasure = effectiveCollection(value).treasure;
   const recommendation = overloadRecommendation(character.resourceId, character.name, treasure);
   const cube = cubeRecommendation(character.resourceId);
@@ -34,8 +32,6 @@ export function NikkeEditor({ character, record, detail, detailLoading, detailEr
   const avoidedOverloads = recommendation?.priorities.filter((item) => item.kind === "avoid") ?? [];
   const growth = growthRecommendation(character.resourceId);
   const overloadTargets = effectiveOverloadTargets(value, recommendation);
-  const set = (patch: Partial<NikkeRecord>) => onChange({ ...value, ...patch, displayName: character.name, manualUpdatedAt: new Date().toISOString() });
-  const setTarget = (patch: Partial<GrowthTarget>) => set({ target: { ...target, ...patch } });
 
   return <div className="editor detail-editor">
     <div className="detail-tabs" role="tablist" aria-label="ニケ詳細の表示内容">
@@ -63,7 +59,10 @@ export function NikkeEditor({ character, record, detail, detailLoading, detailEr
     {activeTab === "equipment" && <section className="detail-section" role="tabpanel">
       <h2>装備・オーバーロード</h2>
       <NikkeEquipmentSummary record={value} overloadTargets={overloadTargets} />
-      <OverloadGoal record={value} recommendation={recommendation} onChange={(overloadGoals) => setTarget({ overloadGoals })} />
+      <OverloadGoal record={value} recommendation={recommendation} onChange={(overloadGoals) => onChange((current) => ({
+        target: { ...current.target, overloadGoals },
+        manualUpdatedAt: new Date().toISOString(),
+      }))} />
       <h2>オバロ推奨</h2>
       {recommendation ? <div className="recommendation">
         <p className="overload-recommendation-head"><strong>{recommendation.classification}</strong><span>厳選優先度：{recommendation.investmentPriority}</span><span>確認日 {recommendation.checked}</span></p>
