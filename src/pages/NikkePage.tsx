@@ -41,7 +41,7 @@ export function NikkePage({ catalog, records, filters, limit, selectedId, onFilt
     onFiltersChange({ ...filters, ...patch });
   };
 
-  if (selectedCharacter) return <NikkeDetailPage character={selectedCharacter} record={records[selectedCharacter.id]} onBack={onCloseDetail} onRecordChange={onRecordChange} />;
+  if (selectedCharacter) return <NikkeDetailPage key={selectedCharacter.id} character={selectedCharacter} catalog={catalog} records={records} onBack={onCloseDetail} onRecordChange={onRecordChange} />;
 
   return <section className="page">
     <div className="page-title"><p className="eyebrow">ROSTER</p><h1>ニケ一覧</h1><p>{filtered.length} / {catalog.length}体を{filters.sort === "combat" ? "戦闘力が高い順" : "実装が新しい順"}で表示</p></div>

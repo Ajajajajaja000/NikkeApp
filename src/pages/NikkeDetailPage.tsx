@@ -2,18 +2,21 @@ import { useEffect, useState } from "react";
 import type { CharacterDetail, CharacterSummary, NikkeRecord, NikkeRecordUpdate, UpdateNikkeRecord } from "../types";
 import { fetchCharacterDetail } from "../api/nikkeApi";
 import { NikkeEditor } from "../components/NikkeEditor";
+import { CharacterTeams } from "../components/TeamList";
 import { emptyRecord, mergeRecord } from "../storage";
 import { effectiveCombatPower, effectiveLevel, effectiveOwned } from "../rules/growth";
 import { burstLabel, classLabel, corporationLabel, elementLabel, weaponLabel } from "../presentation/labels";
 
 interface Props {
   character: CharacterSummary;
-  record?: NikkeRecord;
+  catalog: CharacterSummary[];
+  records: Record<string, NikkeRecord>;
   onBack: () => void;
   onRecordChange: UpdateNikkeRecord;
 }
 
-export function NikkeDetailPage({ character, record, onBack, onRecordChange }: Props) {
+export function NikkeDetailPage({ character, catalog, records, onBack, onRecordChange }: Props) {
+  const record = records[character.id];
   const value = mergeRecord(emptyRecord(), record ?? {});
   const [detail, setDetail] = useState<CharacterDetail>();
   const [detailLoading, setDetailLoading] = useState(character.source !== "fallback");
@@ -55,6 +58,7 @@ export function NikkeDetailPage({ character, record, onBack, onRecordChange }: P
         {value.ownedOverride !== undefined && <button className="text-button owned-reset" type="button" onClick={() => update(() => ({ ownedOverride: undefined }))}>手動指定を解除</button>}
       </div>
     </header>
-    <NikkeEditor character={character} record={value} detail={detail} detailLoading={detailLoading} detailError={detailError} onChange={update} />
+    <NikkeEditor character={character} record={value} detail={detail} detailLoading={detailLoading} detailError={detailError} onChange={update}
+      teams={<CharacterTeams character={character} catalog={catalog} records={records} />} />
   </section>;
 }
