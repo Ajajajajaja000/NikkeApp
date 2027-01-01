@@ -25,6 +25,9 @@
 
 ### 2027-01-01の反映
 
+- キャンペーンの採用条件を再点検。直近1か月の資料で対象・5人・操作まで確認できなかったため、[Prydwenのストーリー攻略](https://www.prydwen.gg/nikke/guides/meta-teams)（11月2日）の4例を[同サイトの編成一覧](https://www.prydwen.gg/nikke/teams-database)で照合した。両ページは同一出典。オート運用の記載がある2例、手動推奨2例を収録。
+- [ハード50-36の実戦記録](https://note.com/shiro_gov/n/nec130b7076ee)（11月5日）はステージ限定で収録。[GameWith](https://gamewith.jp/nikke/article/show/376374)（12月31日）の対風圧ボス例と4人が一致するが、5人の実績は投稿者の1件として扱う。同記事の汎用2例とドロシー：ゴッデス個別記事の例はキャンペーンから分離した。
+
 - [日本語図鑑](https://nikke-api.pages.dev/api/nikkes?lang=ja)でドロシー：ゴッデス（図鑑ID 447401、resourceId 474）を確認。BlablaLinkの対応番号は5191。通常版（233）・ドロシー：セレンディピティ（234）とは別に扱う。12月10日実装のキリ：ブラインドルドルフも実装順に登録した。
 - [Nikkers](https://nikkers.cc/api)のスキル目標は未設定。[TL&D](https://tlnd.cc/blog/en/nikke/dorothy-goddess)と[NIKKE.GGの事前評価](https://nikke.gg/dorothy-goddess-prerelease-analysis/)が一致したスキル10/10/10、有利コード・攻撃力各4枠を採用。最大装弾数1〜2枠とクリティカルダメージは追加候補とし、必須枠に含めない。
 - [GameWithの個別記事](https://gamewith.jp/nikke/article/show/597132)でオバロ効果名とリロード速度のキューブを照合。汎用編成は掲載順のまま収録し、代替は記事に合わせてバースト別に表示する。実装直後のため次回の差分確認で再評価する。

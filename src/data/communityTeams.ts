@@ -1,12 +1,13 @@
 import { dorothyGoddessSources } from "./sources";
 
-export type CommunityPurpose = "campaign" | "tribe" | "kraken" | "mirror" | "indivilla" | "ultra" | "harvester";
+export type CommunityPurpose = "campaign" | "general" | "tribe" | "kraken" | "mirror" | "indivilla" | "ultra" | "harvester";
 
 export const communityPurposes: Array<{ id: CommunityPurpose; label: string }> = [
   { id: "campaign", label: "キャンペーン" }, { id: "tribe", label: "トライブタワー" },
   { id: "kraken", label: "異常個体：クラーケン" },
   { id: "mirror", label: "異常個体：ミラーコンテナ" }, { id: "indivilla", label: "異常個体：インディビリア" },
   { id: "ultra", label: "異常個体：ウルトラ" }, { id: "harvester", label: "異常個体：ハーベスター" },
+  { id: "general", label: "汎用編成" },
 ];
 
 export interface CommunityTeamMember { resourceId?: number; name: string; treasure?: boolean }
@@ -17,16 +18,23 @@ export type CommunitySubstitution = (
   candidates: CommunityTeamMember[];
   note?: string;
 };
-export interface CommunityTeam {
-  id: string; purpose: CommunityPurpose; title: string; members: CommunityTeamMember[];
-  playStyle: "フルオート候補" | "手動推奨"; orderNote: string; summary: string;
+// 用途を明記した攻略・実戦記録だけをキャンペーンに登録する。
+export type CommunityTeam = (
+  | { purpose: "campaign"; evidence: "攻略ガイド" | "クリア記録"; condition: string }
+  | { purpose: "character"; focusId: number }
+  | { purpose: Exclude<CommunityPurpose, "campaign"> }
+) & {
+  id: string; title: string; members: CommunityTeamMember[];
+  playStyle: "フルオート候補" | "手動推奨" | "操作指定なし"; orderNote: string; summary: string;
   notes: string[]; substitutions: CommunitySubstitution[]; verification: string;
   source: { title: string; url: string; updated: string; checked: string };
-}
+  reference?: { label: string; url: string };
+};
 
 const checked = "2026-11-04";
-const prydwenSource = { title: "Prydwen — Story Meta Teams", url: "https://www.prydwen.gg/nikke/guides/meta-teams", updated: "2026-11-02", checked };
-const gameWithSource = { title: "GameWith — 最強パーティー編成まとめ", url: "https://gamewith.jp/nikke/article/show/376374", updated: "2026-12-03", checked: "2026-12-08" };
+const prydwenSource = { title: "Prydwen — Story Meta Teams", url: "https://www.prydwen.gg/nikke/guides/meta-teams", updated: "2026-11-02", checked: "2027-01-01" };
+const teamDatabase = { label: "Prydwen — 掲載メンバー一覧", url: "https://www.prydwen.gg/nikke/teams-database" };
+const gameWithSource = { title: "GameWith — 最強パーティー編成まとめ", url: "https://gamewith.jp/nikke/article/show/376374", updated: "2026-12-31", checked: "2027-01-01" };
 const tribeTowerSource = { title: "GameWith — トライブタワー企業別おすすめ編成", url: "https://gamewith.jp/nikke/article/show/370073", updated: "2026-10-27", checked };
 const anomalySource = (title: string, path: string) => ({ title: `NIKKE.GG — ${title}`, url: `https://nikke.gg/${path}/`, updated: "2026-10-12", checked });
 const gameWithBossSource = (title: string, article: string, updated: string) => ({ title: `GameWith — ${title}`, url: `https://gamewith.jp/nikke/article/show/${article}`, updated, checked });
@@ -34,7 +42,7 @@ const gameWithBossSource = (title: string, article: string, updated: string) => 
 // 公開攻略に掲載された完成編成だけを収録し、アプリ側で別編成へ組み替えない。
 export const communityTeams: CommunityTeam[] = [
   {
-    id: "gamewith-dorothy-goddess", purpose: "campaign", title: "ドロシー：ゴッデスの汎用編成",
+    id: "gamewith-dorothy-goddess", purpose: "character", focusId: 474, title: "ドロシー：ゴッデスの汎用編成",
     members: [
       { resourceId: 17, name: "アニス：スター" },
       { resourceId: 474, name: "ドロシー：ゴッデス" },
@@ -42,7 +50,7 @@ export const communityTeams: CommunityTeam[] = [
       { resourceId: 472, name: "紅蓮：神殺" },
       { resourceId: 473, name: "ラプンツェル：サンクチュアリ" },
     ],
-    playStyle: "フルオート候補",
+    playStyle: "操作指定なし",
     orderNote: "GameWithの掲載順です。オートでドロシー：ゴッデスがバーストⅡを使えるよう、ラプンツェル：サンクチュアリより左に置きます。",
     summary: "アニス：スターでバーストの待ち時間を短縮し、ドロシー：ゴッデスで味方の火力を高めます。",
     notes: ["ラプンツェル：サンクチュアリの回復が最大HPを超えた分を、ドロシー：ゴッデスが蓄えます。", "代用候補は掲載元のバースト段階別です。入れ替えると回復や火力支援の条件が変わります。"],
@@ -52,44 +60,90 @@ export const communityTeams: CommunityTeam[] = [
       { burst: "Ⅲ", candidates: [{ resourceId: 470, name: "レッドフード" }, { resourceId: 19, name: "マリアン：クイーン" }, { name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 262, name: "リバーレリオ" }, { resourceId: 18, name: "ネオン：ビジョン・アイ" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }] },
     ],
     verification: "5人と並び順はGameWithに掲載。アニス：スターとの組み合わせとバーストⅡの発動順はTL&Dでも確認。",
+    reference: dorothyGoddessSources.tlnd,
     source: { title: dorothyGoddessSources.gameWith.label, url: dorothyGoddessSources.gameWith.url, updated: "2027-01-01", checked: "2027-01-01" },
   },
   {
-    id: "gamewith-all-round", purpose: "campaign", title: "最新オールラウンド編成",
+    id: "gamewith-all-round", purpose: "general", title: "オールラウンド編成",
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 330, name: "クラウン" }],
-    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "高火力と回復のバランスを取った汎用編成です。",
-    notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。"],
+    playStyle: "操作指定なし", orderNote: "GameWithの掲載順です。", summary: "高火力と回復のバランスを取った汎用編成です。",
+    notes: ["掲載元の代替候補はバースト段階別です。入れ替える場合は回復役とバーストの発動順を確認してください。"],
     substitutions: [
-      { memberIndex: 0, candidates: [
+      { burst: "Ⅰ", candidates: [
         { resourceId: 513, name: "リトルマーメイド" },
         { resourceId: 281, name: "モラン" },
         { resourceId: 272, name: "ルージュ" },
         { resourceId: 43, name: "D：キラーワイフ" },
         { resourceId: 82, name: "リター" },
       ] },
-      { memberIndex: 1, candidates: [{ name: "フローラ" }, { resourceId: 315, name: "エード：エージェントバニー" }] },
-      { memberIndex: 2, candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 262, name: "リバーレリオ" }] },
-      { memberIndex: 3, candidates: [{ resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 352, name: "ヘルム" }] },
-      { memberIndex: 4, candidates: [{ resourceId: 354, name: "マスト：ロマンチックメイド" }] },
-    ], verification: "GameWithの完成形を採用。PrydwenとNIKKE.GGの最新評価でも主要メンバーの役割を確認。", source: gameWithSource,
+      { burst: "Ⅱ", candidates: [{ name: "フローラ" }, { resourceId: 315, name: "エード：エージェントバニー" }, { resourceId: 354, name: "マスト：ロマンチックメイド" }, { resourceId: 473, name: "ラプンツェル：サンクチュアリ" }, { resourceId: 450, name: "ナガ" }] },
+      { burst: "Ⅲ", candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 262, name: "リバーレリオ" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 352, name: "ヘルム" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }, { resourceId: 18, name: "ネオン：ビジョン・アイ" }] },
+    ], verification: "GameWithの汎用例です。特定ステージやオートでの実績は確認していません。", source: gameWithSource,
   },
   {
-    id: "gamewith-pilgrim-os", purpose: "campaign", title: "最新ピルグリム＆オーバースペック編成",
+    id: "gamewith-pilgrim-os", purpose: "general", title: "ピルグリム＆オーバースペック編成",
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 330, name: "クラウン" }],
-    playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "クラウンの防御・火力支援と強力なアタッカーを組み合わせた編成です。",
-    notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。", "雑魚処理と最終ボスの両方を意識した掲載例です。"], substitutions: [
-      { memberIndex: 0, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 233, name: "ドロシー" }] },
-      { memberIndex: 1, candidates: [{ name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
-      { memberIndex: 2, candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 470, name: "レッドフード" }] },
-      { memberIndex: 3, candidates: [{ resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }] },
-      { memberIndex: 4, candidates: [{ resourceId: 473, name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
-    ], verification: "GameWithの完成形を採用。PrydwenとNIKKE.GGの最新評価でも主要メンバーの役割を確認。", source: gameWithSource,
+    playStyle: "操作指定なし", orderNote: "GameWithの掲載順です。", summary: "クラウンの防御・火力支援と強力なアタッカーを組み合わせた編成です。",
+    notes: ["掲載元の代替候補はバースト段階別です。入れ替える場合は回復役とバーストの発動順を確認してください。", "雑魚処理と最終ボスの両方を意識した掲載例です。"], substitutions: [
+      { burst: "Ⅰ", candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 233, name: "ドロシー" }] },
+      { burst: "Ⅱ", candidates: [{ resourceId: 473, name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
+      { burst: "Ⅲ", candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 470, name: "レッドフード" }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }, { resourceId: 511, name: "シンデレラ" }, { resourceId: 262, name: "リバーレリオ" }] },
+    ], verification: "GameWithの汎用例です。特定ステージやオートでの実績は確認していません。", source: gameWithSource,
   },
   {
-    id: "prydwen-story-team-38", purpose: "campaign", title: "高戦力差：宝ものヘルム編成",
+    id: "prydwen-story-team-95", purpose: "campaign", evidence: "攻略ガイド", condition: "戦力差10〜20%",
+    title: "メイド2人の回復と火力支援",
+    members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 354, name: "マスト：ロマンチックメイド" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 355, name: "アンカー：イノセントメイド" }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }],
+    playStyle: "フルオート候補", orderNote: "攻略記事の掲載順です。バーストⅢはラピ：レッドフードが左、スノーホワイト：ヘビーアームズが右です。",
+    summary: "回復を挟みながらオートで進める通常ステージ向け。一撃で味方を倒す敵が多い場所は苦手です。",
+    notes: ["敵の大技で全滅する場合は、手動で照準やバーストのタイミングを調整してください。"],
+    substitutions: [
+      { burst: "Ⅰ", candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 272, name: "ルージュ" }, { resourceId: 43, name: "D：キラーワイフ" }, { name: "N102" }] },
+      { burst: "Ⅲ", candidates: [{ resourceId: 94, name: "ベスティー：タクティカル・アップ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 472, name: "紅蓮：神殺" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }, { resourceId: 18, name: "ネオン：ビジョン・アイ" }] },
+    ],
+    verification: "Prydwenのストーリー攻略でオート運用を明記。掲載メンバー一覧の「Auto Team Story」で5人を確認。", source: prydwenSource, reference: teamDatabase,
+  },
+  {
+    id: "prydwen-story-team-35", purpose: "campaign", evidence: "攻略ガイド", condition: "戦力差20〜35%",
+    title: "ベスティーで道中を突破",
+    members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 330, name: "クラウン" }, { resourceId: 94, name: "ベスティー：タクティカル・アップ" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 170, name: "プリバティ", treasure: true }],
+    playStyle: "フルオート候補", orderNote: "ベスティー：タクティカル・アップをラピ：レッドフードの左に置き、先にバーストⅢを発動します。",
+    summary: "宝ものプリバティを採用。道中はベスティー、ボスはラピで攻撃します。敵の出現と発動がずれる場合は手動に切り替えます。",
+    notes: ["攻略記事では、オートで進められる場合がある戦力差として紹介されています。"],
+    substitutions: [{ memberIndex: 4, candidates: [{ resourceId: 352, name: "ヘルム", treasure: true }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 354, name: "マスト：ロマンチックメイド" }] }],
+    verification: "Prydwenの「Vesgod Team」でオート運用の条件と交代候補を確認。5人は同サイトの掲載順です。", source: prydwenSource, reference: teamDatabase,
+  },
+  {
+    id: "prydwen-story-team-32", purpose: "campaign", evidence: "攻略ガイド", condition: "戦力差10〜20%",
+    title: "クラウンとナガの火力支援",
+    members: [{ resourceId: 330, name: "クラウン" }, { resourceId: 17, name: "アニス：スター" }, { resourceId: 450, name: "ナガ" }, { resourceId: 94, name: "ベスティー：タクティカル・アップ" }, { resourceId: 16, name: "ラピ：レッドフード" }],
+    playStyle: "手動推奨", orderNote: "攻略記事の掲載順です。クラウンを先頭に置きます。",
+    summary: "バーストを手動で発動できる方向け。敵の出現に合わせて火力を集中させます。",
+    notes: ["ティアに交代するとバーストⅠに再突入します。アニス：スターとナガを残してください。"],
+    substitutions: [{ memberIndex: 0, candidates: [{ resourceId: 451, name: "ティア" }] }, { memberIndex: 2, candidates: [{ resourceId: 354, name: "マスト：ロマンチックメイド" }] }],
+    verification: "Prydwenの「Crowntr Team」で手動バーストの推奨と交代候補を確認。5人は同サイトの掲載順です。", source: prydwenSource, reference: teamDatabase,
+  },
+  {
+    id: "prydwen-story-team-38", purpose: "campaign", evidence: "攻略ガイド", condition: "戦力差45〜50%",
+    title: "高戦力差の宝ものヘルム編成",
     members: [{ resourceId: 330, name: "クラウン" }, { resourceId: 17, name: "アニス：スター" }, { resourceId: 352, name: "ヘルム", treasure: true }, { resourceId: 94, name: "ベスティー：タクティカル・アップ" }, { resourceId: 16, name: "ラピ：レッドフード" }],
-    playStyle: "手動推奨", orderNote: "Prydwenの掲載順です。", summary: "戦力差45〜50%帯のGod Comp #1として掲載された、超高難度向け編成です。",
-    notes: ["高水準の育成、オバロ、有利属性、手動操作を前提とします。", "ステージごとの敵配置とバーストタイミングを確認してください。"], substitutions: [], verification: "Prydwenの完成形を採用。GameWithの最新灼熱編成と主要4枠が一致。", source: prydwenSource,
+    playStyle: "手動推奨", orderNote: "攻略記事の掲載順です。ステージごとにバーストのタイミングを調整します。",
+    summary: "高い防御力の敵にベスティーで対抗。スキル・オバロの十分な育成と有利属性を前提にした難関向けです。",
+    notes: ["通常戦・拠点防衛・防衛戦の操作例を掲載元で確認できます。"],
+    substitutions: [{ memberIndex: 1, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 281, name: "モラン", treasure: true }], note: "モランは宝もの第2段階以上が条件です。" }],
+    verification: "Prydwenの「God Comp #1」で戦力差と育成条件を確認。5人は同サイトの掲載順です。", source: prydwenSource, reference: teamDatabase,
+  },
+  {
+    id: "shiro-hard-50-36", purpose: "campaign", evidence: "クリア記録", condition: "ハード50-36限定",
+    title: "勝利の女神戦・灼熱編成",
+    members: [{ resourceId: 330, name: "クラウン" }, { resourceId: 17, name: "アニス：スター" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 472, name: "紅蓮：神殺" }, { resourceId: 352, name: "ヘルム", treasure: true }],
+    playStyle: "手動推奨", orderNote: "クリア時の左からの配置です。ヘルムは宝もの解放済みです。",
+    summary: "戦力差30.2%でのクリア記録。コアを狙い、クラウンのバリアと手動のハイドで大技をしのぎます。",
+    notes: ["多段攻撃は狙われたニケだけ、第2形態の斬撃は全員をハイドさせます。","この戦力差は投稿者の実績で、必要戦力の目安ではありません。"],
+    substitutions: [{ memberIndex: 3, candidates: [{ resourceId: 16, name: "ラピ：レッドフード" }] }],
+    verification: "shiro氏の実戦記録から5人と操作を確認。GameWithの対風圧ボス例と4人が共通ですが、このステージの記録は1例です。",
+    source: { title: "shiro — ハード50-36攻略", url: "https://note.com/shiro_gov/n/nec130b7076ee", updated: "2026-11-05", checked: "2027-01-01" },
+    reference: { label: gameWithSource.title, url: gameWithSource.url },
   },
   {
     id: "tribe-elysion", purpose: "tribe", title: "エリシオンタワー編成",

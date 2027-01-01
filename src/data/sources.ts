@@ -111,8 +111,8 @@ export const sources = [
   {
     title: "GameWith — 最強パーティー編成まとめ",
     url: "https://gamewith.jp/nikke/article/show/376374",
-    checked: "2026-12-08",
-    note: "2026-12-03更新。マリアン：クイーン入りの完成編成2例と、火力型オールラウンド編成のバーストⅠ代用を確認。",
+    checked: "2027-01-01",
+    note: "2026-12-31更新。汎用編成2例と段階別の代替を確認。対風圧ボス向けの灼熱編成はハード50-36の実例の補足に使用。",
   },
   {
     title: "GameWith — クリスマスイベント攻略",
@@ -135,8 +135,20 @@ export const sources = [
   {
     title: "Prydwen — Story Meta Teams",
     url: "https://www.prydwen.gg/nikke/guides/meta-teams",
-    checked: "2026-11-03",
-    note: "2026-11-02更新。戦力差45〜50%帯のキャンペーン完成編成と運用説明を確認。アプリ側で欠員補完や独自編成は行わない。",
+    checked: "2027-01-01",
+    note: "2026-11-02更新。キャンペーンの戦力差別の攻略例4件で、オートの条件・操作・代替を確認。",
+  },
+  {
+    title: "Prydwen — 掲載メンバー一覧",
+    url: "https://www.prydwen.gg/nikke/teams-database",
+    checked: "2027-01-01",
+    note: "同サイトのストーリー攻略に対応する5人と並び順、宝もの条件の照合に使用。",
+  },
+  {
+    title: "shiro — ハード50-36攻略",
+    url: "https://note.com/shiro_gov/n/nec130b7076ee",
+    checked: "2027-01-01",
+    note: "2026-11-05のクリア記録。配置・操作・戦力差をこのステージに限って掲載。",
   },
   {
     title: "Prydwen — Tribe Towers",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CharacterDetail, CharacterSummary, NikkeRecord, NikkeRecordUpdate } from "../types";
 import { emptyRecord, mergeRecord } from "../storage";
 import { effectiveCollection, effectiveSkills } from "../rules/growth";
@@ -10,6 +10,7 @@ import { NikkeEquipmentSummary, NikkeStatusOverview } from "./NikkeStatusSummary
 import { OverloadGoal } from "./OverloadGoal";
 
 interface Props {
+  teams: ReactNode;
   character: CharacterSummary;
   record?: NikkeRecord;
   detail?: CharacterDetail;
@@ -18,9 +19,9 @@ interface Props {
   onChange: (update: NikkeRecordUpdate) => Promise<boolean>;
 }
 
-type DetailTab = "growth" | "equipment" | "skills";
+type DetailTab = "growth" | "equipment" | "skills" | "teams";
 
-export function NikkeEditor({ character, record, detail, detailLoading, detailError, onChange }: Props) {
+export function NikkeEditor({ character, record, detail, detailLoading, detailError, onChange, teams }: Props) {
   const [activeTab, setActiveTab] = useState<DetailTab>("growth");
   const value = mergeRecord(emptyRecord(), record ?? {});
   const currentSkills = effectiveSkills(value);
@@ -38,7 +39,10 @@ export function NikkeEditor({ character, record, detail, detailLoading, detailEr
       <button type="button" role="tab" aria-selected={activeTab === "growth"} className={activeTab === "growth" ? "active" : ""} onClick={() => setActiveTab("growth")}>育成</button>
       <button type="button" role="tab" aria-selected={activeTab === "equipment"} className={activeTab === "equipment" ? "active" : ""} onClick={() => setActiveTab("equipment")}>装備・OL</button>
       <button type="button" role="tab" aria-selected={activeTab === "skills"} className={activeTab === "skills" ? "active" : ""} onClick={() => setActiveTab("skills")}>スキル詳細</button>
+      <button type="button" role="tab" aria-selected={activeTab === "teams"} className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}>編成例</button>
     </div>
+
+    {activeTab === "teams" && <section role="tabpanel">{teams}</section>}
 
     {activeTab === "growth" && <section className="detail-section" role="tabpanel">
       <h2>現在の育成状況</h2>
