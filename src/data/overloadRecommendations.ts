@@ -1,3 +1,5 @@
+import { dorothyGoddessSources } from "./sources";
+
 export type OverloadPriorityKind = "ideal" | "filler" | "avoid";
 
 export interface OverloadPriority {
@@ -169,6 +171,21 @@ function toRecommendation([resourceId, ideal, filler, priority, avoid = "", trea
 }
 
 const recommendations: OverloadRecommendation[] = [
+  {
+    resourceId: 474,
+    checked: "2027-01-01",
+    classification: "実装後・複数ソース照合",
+    investmentPriority: "高い（実装直後）",
+    reviewStatus: "confirmed",
+    sources: Object.values(dorothyGoddessSources),
+    priorities: [
+      { effect: effectLabels.E, target: "4枠", kind: "ideal", reason: "灼熱と風圧の敵へのダメージを伸ばす" },
+      { effect: effectLabels.A, target: "4枠", kind: "ideal", reason: "自身の通常攻撃とスキルの火力を伸ばす" },
+      { effect: effectLabels.M, target: "1〜2枠", kind: "filler", reason: "リロード回数を減らす" },
+      { effect: effectLabels.CD, target: "候補", kind: "filler", reason: "クリティカル時の火力を伸ばす" },
+    ],
+    note: "実装直後の目安です。有利コードは灼熱・風圧の敵に有効です。攻撃力のオバロは本人の火力に効きますが、味方への攻撃力バフには加算されません。",
+  },
   ...rawRows.map((row) => toRecommendation(row, "confirmed")),
   ...unverifiedRawRows.map((row) => ({
     ...toRecommendation(row, "unverified"),
@@ -177,7 +194,7 @@ const recommendations: OverloadRecommendation[] = [
   })),
 ];
 
-const fallbackNameIds: Record<string, number> = { "マリアン：クイーン": 19, "ラピ：レッドフード": 16, "レッドフード": 470, "紅蓮：神殺": 472 };
+const fallbackNameIds: Record<string, number> = { "マリアン：クイーン": 19, "ラピ：レッドフード": 16, "レッドフード": 470, "紅蓮：神殺": 472, "ドロシー：ゴッデス": 474 };
 
 export function overloadRecommendation(resourceId: number | undefined, formalName: string, treasure = false): OverloadRecommendation | undefined {
   const key = resourceId ?? fallbackNameIds[formalName];

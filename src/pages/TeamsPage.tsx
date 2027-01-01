@@ -40,6 +40,7 @@ export function TeamsPage({ catalog, records }: Props) {
     <div className="teams-result-head"><strong>{activePurpose.label}</strong><span>{teams.length}編成 · 所持数が多い順</span></div>
 
     {teams.map((entry) => {
+      const byBurst = entry.team.substitutions.some((item) => item.burst);
       return <article className="panel community-team-card" key={entry.team.id}>
         <div className="suggestion-head">
           <div>
@@ -70,7 +71,7 @@ export function TeamsPage({ catalog, records }: Props) {
 
         <p className="team-summary">{entry.team.summary}</p>
         <details className="team-more">
-          <summary><span>運用・代替・出典</span><small>{entry.team.substitutions.length > 0 ? `代替 ${entry.team.substitutions.length}枠` : "代替なし"}</small><b aria-hidden="true">⌄</b></summary>
+          <summary><span>運用・代替・出典</span><small>{byBurst ? "バースト別" : entry.team.substitutions.length > 0 ? `代替 ${entry.team.substitutions.length}枠` : "代替なし"}</small><b aria-hidden="true">⌄</b></summary>
           <div className="team-more-body">
             <p className="order-note"><strong>並び順：</strong>{entry.team.orderNote}</p>
             <div className="team-guidance">
@@ -78,13 +79,15 @@ export function TeamsPage({ catalog, records }: Props) {
               <ul>{entry.team.notes.map((note) => <li key={note}>{note}</li>)}</ul>
             </div>
             {entry.team.substitutions.length > 0 && <div className="team-substitutions">
-              <h3>掲載元の枠別代替候補</h3>
+              <h3>掲載元の{byBurst ? "バースト別" : "枠別"}代替候補</h3>
               <div className="substitution-list">{entry.team.substitutions.map((substitution) => {
-                const original = entry.team.members[substitution.memberIndex];
-                return <div className="substitution-row" key={`${entry.team.id}-${substitution.memberIndex}`}>
+                const { burst, memberIndex } = substitution;
+                return <div className="substitution-row" key={burst ?? memberIndex}>
                   <div className="substitution-original">
-                    <small>{substitution.memberIndex + 1}枠目</small>
-                    <strong>{original?.name ?? "対象枠"}</strong>
+                    {burst ? <strong>バースト{burst}</strong> : <>
+                      <small>{memberIndex + 1}枠目</small>
+                      <strong>{entry.team.members[memberIndex].name}</strong>
+                    </>}
                   </div>
                   <span className="substitution-arrow" aria-label="の代替">→</span>
                   <div className="substitution-candidates">{substitution.candidates.map((candidate) => {

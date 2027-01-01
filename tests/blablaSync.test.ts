@@ -6,6 +6,18 @@ import type { NikkeRecord } from "../src/types";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("BlablaLink詳細同期", () => {
+  it("ドロシー3種を公開マスターの取り込み用コードで区別する", () => {
+    const mapping = [
+      { name_code: 5061, resource_id: 233 },
+      { name_code: 5145, resource_id: 234 },
+      { name_code: 5191, resource_id: 474 },
+    ];
+    const characters = mapping.map(({ name_code }) => ({ name_code }));
+    const details = characters.map(({ name_code }, index) => ({ name_code, skill1_lv: index + 1, skill2_lv: 1, ulti_skill_lv: 1 }));
+    const result = parseRosterPayload({ areas: [{ characters, details: details.reverse() }] }, {}, {}, {}, {}, mapping);
+    expect(result.rows.map((row) => [row.resourceId, row.snapshot.skills?.[0]])).toEqual([[233, 1], [234, 2], [474, 3]]);
+  });
+
   it("1週間後に自動同期し、失敗後6時間は再試行しない", () => {
     const base = createConnection("public-id");
     const now = Date.parse("2026-11-03T12:00:00Z");
