@@ -3,6 +3,10 @@ import { blablaErrorMessage, extractBlablaId, fetchCatalog, mergeImportedRecord,
 import { effectiveLevel, effectiveOwned, effectiveSkills } from "../src/rules/growth";
 import { overloadRecommendation, overloadRecommendationCount, overloadTreasureRecommendationCount } from "../src/data/overloadRecommendations";
 import { releaseOrderResourceIds } from "../src/data/releaseOrder";
+import { growthRecommendation } from "../src/data/growthRecommendations";
+import { cubeRecommendation } from "../src/data/cubeRecommendations";
+import { fallbackCharacters } from "../src/data/fallback";
+import { effectiveOverloadTargets } from "../src/rules/overload";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -86,8 +90,21 @@ describe("character identity and import", () => {
     expect(effectiveSkills(record)).toEqual([7, 8, 9]);
   });
 
-  it("全206体と宝もの状態のオバロ推奨を収録し、resourceIdで区別する", () => {
-    expect(overloadRecommendationCount).toBe(206);
+  it("ドロシー：ゴッデスの育成目標を他のドロシーと区別する", () => {
+    expect(fallbackCharacters.find((item) => item.id === "447401")).toMatchObject({
+      name: "ドロシー：ゴッデス", resourceId: 474, bursts: ["II"], element: "Water", weapon: "SMG", corporation: "PILGRIM",
+    });
+    expect(growthRecommendation(474)).toMatchObject({ skills: [10, 10, 10], agreement: "複数ソース一致" });
+    expect(cubeRecommendation(474)?.cubes[0]).toContain("レリックベアー");
+    const recommendation = overloadRecommendation(474, "ドロシー：ゴッデス");
+    expect(effectiveOverloadTargets({ owned: true, favorite: false }, recommendation).map(({ effect, condition }) => [effect, condition]))
+      .toEqual([["有利コードダメージ増加", { type: "lines", minimum: 4 }], ["攻撃力増加", { type: "lines", minimum: 4 }]]);
+    expect(overloadRecommendation(233, "ドロシー")?.resourceId).toBe(233);
+    expect(overloadRecommendation(234, "ドロシー：セレンディピティ")?.resourceId).toBe(234);
+  });
+
+  it("確認済み207体と宝もの状態のオバロ推奨を収録し、resourceIdで区別する", () => {
+    expect(overloadRecommendationCount).toBe(207);
     expect(overloadTreasureRecommendationCount).toBe(21);
     expect(releaseOrderResourceIds.every((resourceId) => overloadRecommendation(resourceId, "") !== undefined)).toBe(true);
     expect(overloadRecommendation(470, "レッドフード")?.resourceId).toBe(470);

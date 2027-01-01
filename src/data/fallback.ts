@@ -5,8 +5,9 @@ const c = (id: number, resourceId: number, name: string, bursts: BurstStage[], e
 });
 
 // API停止・初回オフラインでも保存済みデータと主要キャラを識別できる最小カタログ。
-// 通常時はAPIの206体一覧で置き換わる。画像や詳細は同梱しない。
+// 通常時はAPIの一覧で置き換わる。画像や詳細は同梱しない。
 export const fallbackCharacters: CharacterSummary[] = [
+  { ...c(447401, 474, "ドロシー：ゴッデス", ["II"], "Water", "Supporter", "SMG"), corporation: "PILGRIM" },
   c(447001, 470, "レッドフード", ["I", "II", "III"], "Iron", "Attacker", "SR"),
   c(201601, 16, "ラピ：レッドフード", ["III"], "Fire", "Attacker", "MG"),
   c(108201, 82, "リター", ["I"], "Iron", "Supporter", "SMG"),

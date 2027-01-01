@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import { compareByReleaseOrder, releaseOrderResourceIds } from "../src/data/releaseOrder";
 
 describe("releaseOrder", () => {
-  it("確認済み208体のresourceIdを重複なく保持する", () => {
-    expect(releaseOrderResourceIds).toHaveLength(208);
+  it("確認済み210体のresourceIdを重複なく保持する", () => {
+    expect(releaseOrderResourceIds).toHaveLength(210);
     expect(new Set(releaseOrderResourceIds).size).toBe(releaseOrderResourceIds.length);
   });
 
-  it("冬ブレッディ、スカイの順に並べ、実装予定の冬キリを確定順に入れない", () => {
-    expect(releaseOrderResourceIds.slice(0, 3)).toEqual([522, 530, 472]);
-    expect(Array.from<number>(releaseOrderResourceIds)).not.toContain(34);
+  it("ドロシー：ゴッデス、冬キリ、冬ブレッディ、スカイの順に並べる", () => {
+    expect(releaseOrderResourceIds.slice(0, 5)).toEqual([474, 34, 522, 530, 472]);
   });
 
   it("未登録の新キャラを確認済みキャラより先にする", () => {

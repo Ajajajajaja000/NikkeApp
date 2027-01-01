@@ -1,9 +1,16 @@
+export const dorothyGoddessSources = {
+  gameWith: { label: "GameWith — ドロシー：ゴッデス", url: "https://gamewith.jp/nikke/article/show/597132" },
+  tlnd: { label: "TL&D — Dorothy: Goddess", url: "https://tlnd.cc/blog/en/nikke/dorothy-goddess" },
+  nikkeGg: { label: "NIKKE.GG — Dorothy: Goddess", url: "https://nikke.gg/dorothy-goddess-prerelease-analysis/" },
+  nikkers: { label: "Nikkers API", url: "https://nikkers.cc/api" },
+};
+
 export const sources = [
   {
     title: "非公式 NIKKE API / GitHub",
     url: "https://github.com/leegunwoooo/nikke-api",
-    checked: "2026-11-03",
-    note: "非公式・非商用ファンプロジェクト。認証不要、4言語対応。実測でCORS許可、206体、マリアン：クイーン収録を確認。ゲーム素材の権利は SHIFT UP / Level Infinite に帰属。",
+    checked: "2027-01-01",
+    note: "非公式・非商用ファンプロジェクト。日本語一覧210体とドロシー3種の図鑑・取り込み用IDを確認。ゲーム素材の権利は SHIFT UP / Level Infinite に帰属。",
   },
   {
     title: "非公式 NIKKE API / API.md",
@@ -20,8 +27,26 @@ export const sources = [
   {
     title: "Nikkers — キャラ別ビルド",
     url: "https://nikkers.cc/api",
-    checked: "2026-12-08",
-    note: "公開APIのキャラ別スキル目標と補足を攻略情報の照合に使用。スカイの1/1/1を単一ソース参考として追加。冬ブレッディと冬キリのスキル目標は未設定。",
+    checked: "2027-01-01",
+    note: "キャラ別のスキル目標と補足を照合。ドロシー：ゴッデスはオバロの暫定案を参照。スキル目標は下記の攻略記事で確認。",
+  },
+  {
+    title: dorothyGoddessSources.gameWith.label,
+    url: dorothyGoddessSources.gameWith.url,
+    checked: "2027-01-01",
+    note: "1月1日更新。募集開始日、汎用編成の5人と代用候補、推奨キューブ、オバロの効果名を確認。",
+  },
+  {
+    title: dorothyGoddessSources.tlnd.label,
+    url: dorothyGoddessSources.tlnd.url,
+    checked: "2027-01-01",
+    note: "ドロシー：ゴッデスのスキル最終目標、オバロの枠数、リロード短縮、オートでの配置を確認。",
+  },
+  {
+    title: dorothyGoddessSources.nikkeGg.label,
+    url: dorothyGoddessSources.nikkeGg.url,
+    checked: "2027-01-01",
+    note: "ドロシー：ゴッデスの事前評価。スキル最終目標と有利コード・攻撃力の枠数を実装後の攻略記事と照合。",
   },
   {
     title: "Prydwen — Builds / Overload Gear",
@@ -93,7 +118,7 @@ export const sources = [
     title: "GameWith — クリスマスイベント攻略",
     url: "https://gamewith.jp/nikke/article/show/591930",
     checked: "2026-12-08",
-    note: "ブレッディ：サンタシュトーレンは12月3日実装、キリ：ブラインドルドルフは12月10日実装予定。実装済みキャラの一覧順の確認に使用。",
+    note: "募集開始日はブレッディ：サンタシュトーレンが12月3日、キリ：ブラインドルドルフが12月10日。実装順の確認に使用。",
   },
   {
     title: "ニケハブ — オーバーロードシミュレーター",

@@ -1,3 +1,5 @@
+import { dorothyGoddessSources } from "./sources";
+
 export type CommunityPurpose = "campaign" | "tribe" | "kraken" | "mirror" | "indivilla" | "ultra" | "harvester";
 
 export const communityPurposes: Array<{ id: CommunityPurpose; label: string }> = [
@@ -8,11 +10,13 @@ export const communityPurposes: Array<{ id: CommunityPurpose; label: string }> =
 ];
 
 export interface CommunityTeamMember { resourceId?: number; name: string; treasure?: boolean }
-export interface CommunitySubstitution {
-  memberIndex: number;
+export type CommunitySubstitution = (
+  | { memberIndex: number; burst?: never }
+  | { burst: "Ⅰ" | "Ⅱ" | "Ⅲ"; memberIndex?: never }
+) & {
   candidates: CommunityTeamMember[];
   note?: string;
-}
+};
 export interface CommunityTeam {
   id: string; purpose: CommunityPurpose; title: string; members: CommunityTeamMember[];
   playStyle: "フルオート候補" | "手動推奨"; orderNote: string; summary: string;
@@ -29,6 +33,27 @@ const gameWithBossSource = (title: string, article: string, updated: string) => 
 
 // 公開攻略に掲載された完成編成だけを収録し、アプリ側で別編成へ組み替えない。
 export const communityTeams: CommunityTeam[] = [
+  {
+    id: "gamewith-dorothy-goddess", purpose: "campaign", title: "ドロシー：ゴッデスの汎用編成",
+    members: [
+      { resourceId: 17, name: "アニス：スター" },
+      { resourceId: 474, name: "ドロシー：ゴッデス" },
+      { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" },
+      { resourceId: 472, name: "紅蓮：神殺" },
+      { resourceId: 473, name: "ラプンツェル：サンクチュアリ" },
+    ],
+    playStyle: "フルオート候補",
+    orderNote: "GameWithの掲載順です。オートでドロシー：ゴッデスがバーストⅡを使えるよう、ラプンツェル：サンクチュアリより左に置きます。",
+    summary: "アニス：スターでバーストの待ち時間を短縮し、ドロシー：ゴッデスで味方の火力を高めます。",
+    notes: ["ラプンツェル：サンクチュアリの回復が最大HPを超えた分を、ドロシー：ゴッデスが蓄えます。", "代用候補は掲載元のバースト段階別です。入れ替えると回復や火力支援の条件が変わります。"],
+    substitutions: [
+      { burst: "Ⅰ", candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 281, name: "モラン" }, { resourceId: 272, name: "ルージュ" }] },
+      { burst: "Ⅱ", candidates: [{ resourceId: 330, name: "クラウン" }, { name: "フローラ" }, { resourceId: 315, name: "エード：エージェントバニー" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 354, name: "マスト：ロマンチックメイド" }] },
+      { burst: "Ⅲ", candidates: [{ resourceId: 470, name: "レッドフード" }, { resourceId: 19, name: "マリアン：クイーン" }, { name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 262, name: "リバーレリオ" }, { resourceId: 18, name: "ネオン：ビジョン・アイ" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }] },
+    ],
+    verification: "5人と並び順はGameWithに掲載。アニス：スターとの組み合わせとバーストⅡの発動順はTL&Dでも確認。",
+    source: { title: dorothyGoddessSources.gameWith.label, url: dorothyGoddessSources.gameWith.url, updated: "2027-01-01", checked: "2027-01-01" },
+  },
   {
     id: "gamewith-all-round", purpose: "campaign", title: "最新オールラウンド編成",
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 330, name: "クラウン" }],
@@ -53,7 +78,7 @@ export const communityTeams: CommunityTeam[] = [
     members: [{ resourceId: 17, name: "アニス：スター" }, { resourceId: 223, name: "ナユタ" }, { resourceId: 19, name: "マリアン：クイーン" }, { resourceId: 16, name: "ラピ：レッドフード" }, { resourceId: 330, name: "クラウン" }],
     playStyle: "フルオート候補", orderNote: "GameWithの掲載順です。", summary: "クラウンの防御・火力支援と強力なアタッカーを組み合わせた編成です。",
     notes: ["掲載元はキャンペーン専用・フルオート保証とはしていないため、ステージに応じて手動操作してください。", "雑魚処理と最終ボスの両方を意識した掲載例です。"], substitutions: [
-      { memberIndex: 0, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { name: "ドロシー" }] },
+      { memberIndex: 0, candidates: [{ resourceId: 513, name: "リトルマーメイド" }, { resourceId: 233, name: "ドロシー" }] },
       { memberIndex: 1, candidates: [{ name: "ラプンツェル：サンクチュアリ" }, { resourceId: 514, name: "グレイブ" }] },
       { memberIndex: 2, candidates: [{ name: "シンデレラ：クリスタル・ウェーブ" }, { resourceId: 470, name: "レッドフード" }] },
       { memberIndex: 3, candidates: [{ resourceId: 471, name: "スノーホワイト：ヘビーアームズ" }, { resourceId: 225, name: "紅蓮：ブラックシャドウ" }] },

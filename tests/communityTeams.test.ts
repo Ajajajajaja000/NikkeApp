@@ -32,11 +32,16 @@ describe("communityTeams", () => {
     expect(team?.substitutions.find((item) => item.memberIndex === 3)?.candidates.map((item) => item.resourceId)).toEqual([835, 284]);
   });
 
-  it("代替候補を元の5枠へ対応付ける", () => {
+  it("代替候補を掲載元の枠かバースト段階に対応付ける", () => {
     for (const team of communityTeams) {
+      expect(new Set(team.substitutions.map((item) => item.burst ?? item.memberIndex)).size).toBe(team.substitutions.length);
       for (const substitution of team.substitutions) {
-        expect(substitution.memberIndex).toBeGreaterThanOrEqual(0);
-        expect(substitution.memberIndex).toBeLessThan(team.members.length);
+        if (substitution.burst) {
+          expect(["Ⅰ", "Ⅱ", "Ⅲ"]).toContain(substitution.burst);
+        } else {
+          expect(substitution.memberIndex).toBeGreaterThanOrEqual(0);
+          expect(substitution.memberIndex).toBeLessThan(team.members.length);
+        }
         expect(substitution.candidates.length).toBeGreaterThan(0);
         expect(substitution.candidates.every((candidate) => candidate.name.length > 0)).toBe(true);
       }
@@ -56,8 +61,15 @@ describe("communityTeams", () => {
 
   it("キャンペーンは最新汎用編成と高戦力差向け編成を収録する", () => {
     expect(communityTeams.filter((item) => item.purpose === "campaign").map((item) => item.id)).toEqual([
-      "gamewith-all-round", "gamewith-pilgrim-os", "prydwen-story-team-38",
+      "gamewith-dorothy-goddess", "gamewith-all-round", "gamewith-pilgrim-os", "prydwen-story-team-38",
     ]);
+  });
+
+  it("ドロシー：ゴッデスを掲載順の2枠目に置く", () => {
+    const team = communityTeams.find((item) => item.id === "gamewith-dorothy-goddess");
+    expect(team?.members.map((member) => member.resourceId)).toEqual([17, 474, 471, 472, 473]);
+    expect(team?.substitutions.map((item) => [item.burst, item.candidates.length])).toEqual([["Ⅰ", 3], ["Ⅱ", 5], ["Ⅲ", 7]]);
+    expect(team?.source.url).toBe("https://gamewith.jp/nikke/article/show/597132");
   });
 
   it("汎用編成の掲載順を保ち、バーストⅠの代用を更新する", () => {
